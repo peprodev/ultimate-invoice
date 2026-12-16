@@ -9,8 +9,8 @@ Developer: amirhp.com
 Author URI: https://peprodev.com/
 Developer URI: https://amirhp.com
 Plugin URI: https://peprodev.com/pepro-woocommerce-ultimate-invoice/
-Version: 3.2.50
-Stable tag: 3.2.50
+Version: 3.2.51
+Stable tag: 3.2.51
 Tested up to: 7.1
 WC tested up to: 11.2
 Requires at least: 5.0
@@ -60,7 +60,7 @@ if (!class_exists("PeproUltimateInvoice")) {
    */
   class PeproUltimateInvoice {
     public $td      = "pepro-ultimate-invoice";
-    public $version = "3.2.50";
+    public $version = "3.2.51";
     public $title   = "Ultimate Invoice";
     public $db_slug = "pepro-ultimate-invoice";
     public $plugin_dir;
@@ -946,8 +946,11 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       add_action("admin_menu", array($this, "admin_menu"), 1000);
       add_action("admin_init", array($this, "admin_init"));
       \peproulitmateinvoice\PeproUltimateInvoice_Snapshots::init();
-      add_action("wp_ajax_nopriv_puiw_{$this->td}", array($this, "handel_ajax_req"));
+      // shop management only, never registered for visitors
       add_action("wp_ajax_puiw_{$this->td}", array($this, "handel_ajax_req"));
+      // the cart and quick shop widgets have an endpoint and a nonce of their own
+      add_action("wp_ajax_nopriv_puiw_storefront", array($this, "handle_storefront_ajax"));
+      add_action("wp_ajax_puiw_storefront", array($this, "handle_storefront_ajax"));
       add_action("wp_ajax_puiw_setup_step", array("\\peproulitmateinvoice\\PeproUltimateInvoice_Setup", "ajax_save_step"));
       add_action("admin_notices", array("\\peproulitmateinvoice\\PeproUltimateInvoice_Setup", "notice"));
       add_action("admin_init", array("\\peproulitmateinvoice\\PeproUltimateInvoice_Setup", "maybe_dismiss"));
@@ -1334,10 +1337,10 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       $date = $this->get_order_ship_date($order);
       $serial = $this->get_order_track_id($order);
       if ("yes" == $this->tpl->show_shipped_date()) {
-        echo '<tr><td><strong>' . _x("Shipped Date:", "wc-orders", "pepro-ultimate-invoice") . ' </strong></td><td>' . $this->tpl->get_date($date, "Y/m/d l", true) . '</td></tr>';
+        echo '<tr><td><strong>' . _x("Shipped Date:", "wc-orders", "pepro-ultimate-invoice") . ' </strong></td><td>' . esc_html($this->tpl->get_date($date, "Y/m/d l", true)) . '</td></tr>';
       }
       if ("yes" == $this->tpl->show_shipping_serial()) {
-        echo '<tr><td><strong>' . _x("Shipping tracking Serial:", "wc-orders", "pepro-ultimate-invoice") . ' </strong></td><td>' . $serial . '</td></tr>';
+        echo '<tr><td><strong>' . _x("Shipping tracking Serial:", "wc-orders", "pepro-ultimate-invoice") . ' </strong></td><td>' . esc_html($serial) . '</td></tr>';
       }
     }
     /**
@@ -2115,10 +2118,10 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       } else {
         wp_enqueue_script("$this->td-cart", "$this->assets_url/js/wc.cart.private" . $this->debugEnabled(".js", ".min.js"), array("jquery"), "1.0.0", true);
         wp_localize_script("$this->td-cart", "_i18n", array(
-          "td"        => "puiw_{$this->td}",
+          "td"        => "puiw_storefront",
           "okaylabel" => _x("Okay", "js-cart-page", "pepro-ultimate-invoice"),
           "ajax"      => admin_url("admin-ajax.php"),
-          "nonce"     => wp_create_nonce("pepro-ultimate-invoice"),
+          "nonce"     => wp_create_nonce("puiw-storefront"),
         ));
       }
       echo "<a href=\"\" id=\"pepro-one-page-purchase--submit-invoice\" class=\"checkout-button button alt\"><span class=\"fa fa-spin fa-cog\" style='display: none;'></span>  " . __("Get Pre-buy Invoice", "pepro-ultimate-invoice") . "</a>";
@@ -2760,9 +2763,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           wp_send_json_error(array("message" => __('Unauthorized Access Denied!', "pepro-ultimate-invoice")));
         }
         $wparam = sanitize_text_field(wp_unslash($_POST['wparam']));
-        // the same nonce is printed on the front end for the cart widgets, so a
-        // nonce alone proves nothing about who is calling: shop actions need a
-        // capability check of their own
+        // a nonce proves nothing about who is calling, every action needs a capability
         $privileged = array(
           "retrive-admins-emails" => "manage_woocommerce",
           "save-swatches"         => "manage_woocommerce",
@@ -2788,10 +2789,10 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           "theme-delete"          => "manage_woocommerce",
         );
         $privileged = apply_filters("puiw_ajax_required_capabilities", $privileged);
-        if (isset($privileged[$wparam]) && !current_user_can($privileged[$wparam])) {
+        $capability = !empty($privileged[$wparam]) ? $privileged[$wparam] : "manage_woocommerce";
+        if (!current_user_can($capability)) {
           wp_send_json_error(array("message" => __('Unauthorized Access Denied!', "pepro-ultimate-invoice")), 403);
         }
-        global $woocommerce;
         switch ($wparam) {
           case 'save-settings':
             $this->ajax_save_settings();
@@ -2807,98 +2808,17 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
             $this->ajax_theme_editor($wparam);
             break;
           case 'save-resid':
-            $order = sanitize_post($_POST['order']);
-            $resid = sanitize_post($_POST['resid']);
-            if (empty($order)) wp_send_json_error(array("message" => __('Incorrect data!', "pepro-ultimate-invoice")));
-            $order = wc_get_order($order);
+            $order = isset($_POST["order"]) ? wc_get_order(absint($_POST["order"])) : false;
+            if (!$order) {
+              wp_send_json_error(array("msg" => __('Incorrect data!', "pepro-ultimate-invoice")));
+            }
+            if (!current_user_can("edit_shop_orders")) {
+              wp_send_json_error(array("msg" => __('Unauthorized Access Denied!', "pepro-ultimate-invoice")), 403);
+            }
+            $resid = isset($_POST["resid"]) && is_scalar($_POST["resid"]) ? sanitize_text_field(wp_unslash($_POST["resid"])) : "";
             $order->update_meta_data("_shipping_puiw_invoice_track_id", $resid);
             $order->save();
-            wp_send_json_success(["msg" => _x("Success", "wc-setting-js", "pepro-ultimate-invoice"), "res" => $order->get_meta("_shipping_puiw_invoice_track_id", true)]);
-            break;
-          case "add-cart":
-            $cart_date = sanitize_post($_POST['lparam']);
-            if (is_array($cart_date) && !empty($cart_date)) {
-              $woocommerce->cart->empty_cart();
-              foreach ($cart_date as $pid => $qty) {
-                $product = wc_get_product($pid);
-                if (!$product) {
-                  continue;
-                }
-                if ($product->get_type() === "simple" && $product->get_stock_status() === "instock") {
-                  $woocommerce->cart->add_to_cart($pid, $qty);
-                }
-              }
-              wp_send_json_success(array("message" => __('Products successfully added to cart!', "pepro-ultimate-invoice"), "url" => wc_get_cart_url()));
-            } else {
-              wp_send_json_error(array("message" => __('Incorrect data!', "pepro-ultimate-invoice")));
-            }
-            break;
-          case "place-order":
-            $customer_id = get_current_user_id();
-            $billing_address = array(
-              'first_name' => get_user_meta($customer_id, 'billing_first_name', true),
-              'last_name' => get_user_meta($customer_id, 'billing_last_name', true),
-              'company' => get_user_meta($customer_id, 'billing_company', true),
-              'address_1' => get_user_meta($customer_id, 'billing_address_1', true),
-              'address_2' => get_user_meta($customer_id, 'billing_address_2', true),
-              'city' => get_user_meta($customer_id, 'billing_city', true),
-              'state' => get_user_meta($customer_id, 'billing_state', true),
-              'postcode' => get_user_meta($customer_id, 'billing_postcode', true),
-              'country' => get_user_meta($customer_id, 'billing_country', true),
-              'email' => get_user_meta($customer_id, 'billing_email', true),
-              'phone' => get_user_meta($customer_id, 'billing_phone', true),
-            );
-            $shipping_address = array(
-              'first_name' => get_user_meta($customer_id, 'shipping_first_name', true),
-              'last_name'  => get_user_meta($customer_id, 'shipping_last_name', true),
-              'company'  => get_user_meta($customer_id, 'shipping_company', true),
-              'address_1'  => get_user_meta($customer_id, 'shipping_address_1', true),
-              'address_2'  => get_user_meta($customer_id, 'shipping_address_2', true),
-              'city'  => get_user_meta($customer_id, 'shipping_city', true),
-              'state'  => get_user_meta($customer_id, 'shipping_state', true),
-              'postcode'  => get_user_meta($customer_id, 'shipping_postcode', true),
-              'country'  => get_user_meta($customer_id, 'shipping_country', true),
-            );
-            $default_args = array(
-              'status' => "wc-prebuy-invoice",
-              'customer_id' => $customer_id,
-              'customer_note' => wp_kses_post(nl2br(wptexturize($this->tpl->get_preorder_customer_extra_note()))),
-            );
-            $order = wc_create_order($default_args);
-            foreach ($woocommerce->cart->get_cart() as $cart_item_key => $values) {
-              $item_id = $order->add_product(
-                $values['data'],
-                $values['quantity'],
-                array(
-                  'variation' => $values['variation'],
-                  'totals' => array(
-                    'subtotal' => $values['line_subtotal'],
-                    'subtotal_tax' => $values['line_subtotal_tax'],
-                    'total' => $values['line_total'],
-                    'tax' => $values['line_tax'],
-                    'tax_data' => $values['line_tax_data'] // Since 2.2
-                  )
-                )
-              );
-            }
-            $order->set_address($billing_address, 'billing');
-            $order->set_address($shipping_address, 'shipping');
-            $order->add_order_note(sprintf(__("Invoice Created by %s%s", "pepro-ultimate-invoice"), "<strong>{$this->title} v.{$this->version}</strong>", "<br /><a class='delete_note' style='font-size: 0.7rem;' href='https://peprodev.com/'>" . __("Pepro Dev. Group", "pepro-ultimate-invoice") . "</a>"));
-            $order->calculate_totals();
-            $order->update_meta_data('puiw_shopmngr_provided_note', wp_kses_post(nl2br(wptexturize($this->tpl->get_preorder_shopmngr_extra_note()))));
-            $order->save();
-            if ("yes" == $this->tpl->get_allow_preorder_emptycart()) {
-              $woocommerce->cart->empty_cart();
-            }
-            wp_send_json_success(
-              array(
-                "url" => add_query_arg("key", $order->get_order_key(), home_url("?invoice=" . $order->get_order_number())),
-                "view" => $order->get_view_order_url(),
-                "invoice" => $order->get_order_number(),
-                "msg" => __('Request success!', "pepro-ultimate-invoice"),
-              )
-            );
-
+            wp_send_json_success(array("msg" => _x("Success", "wc-setting-js", "pepro-ultimate-invoice"), "res" => esc_html($resid)));
             break;
           case "send-mail-html":
             $order_id = (int) trim($_POST['lparam']);
@@ -3038,6 +2958,118 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
             break;
         }
       }
+    }
+    /**
+     * the two actions a customer may call: fill the cart from the quick shop and turn
+     * the cart into a pre-buy invoice
+     *
+     * @method handle_storefront_ajax
+     * @version 1.0.0
+     * @since 3.2.51
+     */
+    public function handle_storefront_ajax() {
+      $nonce = isset($_POST["nonce"]) && is_scalar($_POST["nonce"]) ? sanitize_text_field(wp_unslash($_POST["nonce"])) : "";
+      if (!wp_verify_nonce($nonce, "puiw-storefront")) {
+        wp_send_json_error(array("msg" => __('Unauthorized Access Denied!', "pepro-ultimate-invoice")), 403);
+      }
+      global $woocommerce;
+      $wparam = isset($_POST["wparam"]) && is_scalar($_POST["wparam"]) ? sanitize_text_field(wp_unslash($_POST["wparam"])) : "";
+      switch ($wparam) {
+        case "add-cart":
+          $cart_date = isset($_POST["lparam"]) ? wp_unslash($_POST["lparam"]) : "";
+          if (is_array($cart_date) && !empty($cart_date)) {
+            $woocommerce->cart->empty_cart();
+            foreach ($cart_date as $pid => $qty) {
+              $pid = absint($pid);
+              $qty = is_scalar($qty) ? wc_stock_amount($qty) : 0;
+              if ($qty <= 0) {
+                continue;
+              }
+              $product = wc_get_product($pid);
+              if (!$product) {
+                continue;
+              }
+              if ($product->get_type() === "simple" && $product->get_stock_status() === "instock") {
+                $woocommerce->cart->add_to_cart($pid, $qty);
+              }
+            }
+            wp_send_json_success(array("message" => __('Products successfully added to cart!', "pepro-ultimate-invoice"), "url" => wc_get_cart_url()));
+          } else {
+            wp_send_json_error(array("message" => __('Incorrect data!', "pepro-ultimate-invoice")));
+          }
+          break;
+        case "place-order":
+          $customer_id = get_current_user_id();
+          if (!$customer_id || "yes" !== $this->tpl->get_allow_preorder_invoice()) {
+            wp_send_json_error(array("msg" => __('Unauthorized Access Denied!', "pepro-ultimate-invoice")), 403);
+          }
+          $billing_address = array(
+            'first_name' => get_user_meta($customer_id, 'billing_first_name', true),
+            'last_name' => get_user_meta($customer_id, 'billing_last_name', true),
+            'company' => get_user_meta($customer_id, 'billing_company', true),
+            'address_1' => get_user_meta($customer_id, 'billing_address_1', true),
+            'address_2' => get_user_meta($customer_id, 'billing_address_2', true),
+            'city' => get_user_meta($customer_id, 'billing_city', true),
+            'state' => get_user_meta($customer_id, 'billing_state', true),
+            'postcode' => get_user_meta($customer_id, 'billing_postcode', true),
+            'country' => get_user_meta($customer_id, 'billing_country', true),
+            'email' => get_user_meta($customer_id, 'billing_email', true),
+            'phone' => get_user_meta($customer_id, 'billing_phone', true),
+          );
+          $shipping_address = array(
+            'first_name' => get_user_meta($customer_id, 'shipping_first_name', true),
+            'last_name'  => get_user_meta($customer_id, 'shipping_last_name', true),
+            'company'  => get_user_meta($customer_id, 'shipping_company', true),
+            'address_1'  => get_user_meta($customer_id, 'shipping_address_1', true),
+            'address_2'  => get_user_meta($customer_id, 'shipping_address_2', true),
+            'city'  => get_user_meta($customer_id, 'shipping_city', true),
+            'state'  => get_user_meta($customer_id, 'shipping_state', true),
+            'postcode'  => get_user_meta($customer_id, 'shipping_postcode', true),
+            'country'  => get_user_meta($customer_id, 'shipping_country', true),
+          );
+          $default_args = array(
+            'status' => "wc-prebuy-invoice",
+            'customer_id' => $customer_id,
+            'customer_note' => wp_kses_post(nl2br(wptexturize($this->tpl->get_preorder_customer_extra_note()))),
+          );
+          $order = wc_create_order($default_args);
+          foreach ($woocommerce->cart->get_cart() as $cart_item_key => $values) {
+            $item_id = $order->add_product(
+              $values['data'],
+              $values['quantity'],
+              array(
+                'variation' => $values['variation'],
+                'totals' => array(
+                  'subtotal' => $values['line_subtotal'],
+                  'subtotal_tax' => $values['line_subtotal_tax'],
+                  'total' => $values['line_total'],
+                  'tax' => $values['line_tax'],
+                  'tax_data' => $values['line_tax_data'] // Since 2.2
+                )
+              )
+            );
+          }
+          $order->set_address($billing_address, 'billing');
+          $order->set_address($shipping_address, 'shipping');
+          $order->add_order_note(sprintf(__("Invoice Created by %s%s", "pepro-ultimate-invoice"), "<strong>{$this->title} v.{$this->version}</strong>", "<br /><a class='delete_note' style='font-size: 0.7rem;' href='https://peprodev.com/'>" . __("Pepro Dev. Group", "pepro-ultimate-invoice") . "</a>"));
+          $order->calculate_totals();
+          $order->update_meta_data('puiw_shopmngr_provided_note', wp_kses_post(nl2br(wptexturize($this->tpl->get_preorder_shopmngr_extra_note()))));
+          $order->save();
+          if ("yes" == $this->tpl->get_allow_preorder_emptycart()) {
+            $woocommerce->cart->empty_cart();
+          }
+          wp_send_json_success(
+            array(
+              "url" => add_query_arg("key", $order->get_order_key(), home_url("?invoice=" . $order->get_order_number())),
+              "view" => $order->get_view_order_url(),
+              "invoice" => $order->get_order_number(),
+              "msg" => __('Request success!', "pepro-ultimate-invoice"),
+            )
+          );
+
+          break;
+      }
+      wp_send_json_error(array("msg" => __('Incorrect data!', "pepro-ultimate-invoice")));
     }
     /**
      * clean one imported setting, keeping arrays as arrays
@@ -3357,9 +3389,9 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
         "_i18n",
         array(
           "ajax" => admin_url("admin-ajax.php"),
-          "td" => "puiw_$this->td",
+          "td" => "puiw_storefront",
           "okaylabel" => _x("Okay", "js-cart-page", "pepro-ultimate-invoice"),
-          "nonce" => wp_create_nonce("pepro-ultimate-invoice"),
+          "nonce" => wp_create_nonce("puiw-storefront"),
           "addedtocard" => _x("Added to cart", "js-i18n", "pepro-ultimate-invoice"),
           "thisIsAnError" => _x("THIS IS AN ERROR!", "js-i18n", "pepro-ultimate-invoice"),
           "emptycartSubmit" => _x("Your basket is empty!", "js-i18n", "pepro-ultimate-invoice"),

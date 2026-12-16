@@ -4,8 +4,8 @@ Donate link: https://peprodev.com/donate
 Tags: woocommerce invoice, pdf invoice, persian, WooCommerce
 Requires at least: 5.0
 Tested up to: 7.1
-Version: 3.2.50
-Stable tag: 3.2.50
+Version: 3.2.51
+Stable tag: 3.2.51
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.2
@@ -192,6 +192,10 @@ Service terms: https://peprodev.com/terms  Privacy: https://peprodev.com/privacy
 Thank you for using and supporting this free plugin! If you have any questions or need assistance, please ask on the WordPress support forum. We're here to help!
 
 For full changelog please view [Github Repo.](https://github.com/peprodev/ultimate-invoice)
+
+= v3.2.51 | 2026-12-16 | 1405-09-25 =
+- Security: fixed a stored cross-site scripting through the shipping tracking serial (CVE-2026-65510, reported by hhhai through Patchstack). The serial is sanitized when saved and escaped on the order details page
+- Security: the shop management ajax endpoint is no longer open to visitors, every action in it requires a shop capability, and the cart and quick shop widgets use a separate endpoint and nonce that can only fill the cart or request a pre-buy invoice
 
 = v3.2.50 | 2026-11-17 | 1405-08-26 =
 - New: Migrate/Backup keeps saved copies of every setting, taken automatically before each plugin update and before an import, reset or restore, plus a button to save one by hand
