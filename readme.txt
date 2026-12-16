@@ -141,21 +141,21 @@ Report security bugs through the [Patchstack Vulnerability Disclosure Program](h
 
 == Screenshots ==
 
-1. A PDF invoice with barcodes for the invoice number and the tracking number, Persian digits and Jalali dates.
-2. Store Details settings: store name, logo, website, email, phone, registration numbers and address.
-3. The same Store Details settings in version 2, dark colours.
-4. Invoice Items settings on a Persian (right-to-left) admin: show or hide each part of the invoice, price, tax and discount display, and item sorting.
-5. Invoice Items settings in English, with the customer address template (version 2, dark colours).
-6. Misc. settings: date format, Jalali date conversion and the digit style.
-7. Privacy settings: who may view invoices, HTML or PDF output, and the allowed order statuses.
-8. Barcode and QR settings for invoices and shipping slips.
-9. Inventory report settings: which product details the report shows.
-10. Theming settings: invoice title, template, three theme colours, numbering, signature, watermark and footer.
-11. Orders list: the Ultimate Invoice column and its options menu for one order.
-12. Orders list: the confirmation dialog for emailing an invoice to the customer.
-13. Orders list: an inventory report previewed in a popup with a Print button.
-14. Order edit screen: the Ultimate Invoice box with documents, email and order detail actions.
-15. Theming settings: choosing a colour scheme for the invoice and the pre-invoice.
+1. PDF invoice in the Aurora template, with store and customer details, barcode, product images and totals.
+2. The same template as a right-to-left Persian invoice, with Persian digits and Jalali dates.
+3. Plugin dashboard: sales of the last 30 days, orders by status and a check of the plugin's requirements.
+4. Setup wizard: choosing a template and its colours.
+5. Store Details: name, logo, website, contact and registration numbers.
+6. Theming: colour schemes and the bundled templates.
+7. Invoice Items: switches for what each invoice shows.
+8. Translations: the wording of every printed text, per language.
+9. Template Editor: duplicate, export or import a template.
+10. Email: subject, sender, and manual or automatic sending by order status.
+11. Privacy: who may open invoices, in which format and for which order statuses.
+12. Migrate/Backup: export, import, and the saved copies of your settings.
+13. Order screen: the Ultimate Invoice box with documents, emails and order details.
+14. Orders list: HTML, PDF and POS invoice links for every order.
+15. Thermal 80mm receipt for roll printers.
 
 == Upgrade Notice ==
 
