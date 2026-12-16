@@ -678,6 +678,16 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
       // pcre gave up on the markup: the escaped form is right in an attribute and in text
       return null === $html ? str_replace($token, esc_attr(wp_strip_all_tags($value, true)), $markup) : $html;
     }
+    /* page numbers are drawn by mPDF itself, so they have to be told which digits to use */
+    protected function page_number_style() {
+      $styles = array("farsi" => "persian", "arabic" => "arabic-indic");
+      $mode   = $this->fn->get_force_persian_numbers();
+      return isset($styles[$mode]) ? $styles[$mode] : "1";
+    }
+    /* the print and pdf buttons, for a template whose stylesheet does not draw them itself */
+    protected function print_button_css() {
+      return ".print-button{cursor:pointer;text-decoration:none;background-color:#555;padding:1rem;margin:auto;margin-inline-end:2px;color:aliceblue;display:inline-block;border-radius:5px;line-height:0;}@media print{.print-button{display:none;}}" . PHP_EOL;
+    }
     /* post markup, plus the two things a WooCommerce price carries on top of it */
     protected static function kses($value) {
       $allowed = wp_kses_allowed_html("post");
@@ -1050,7 +1060,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         if ($email_printout) {
           $main_css_style = $this->read_template_part($templateDirpath, "style.email.css");
         }
-        $main_css_style = $main_css_style_inline . $main_css_style;
+        $main_css_style = $main_css_style_inline . ($email_printout ? "" : $this->print_button_css()) . $main_css_style;
         $body_content = '';
         if (!$email_printout) {
           $body_content = '<p style="text-align:center;">';
@@ -1492,7 +1502,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           "watermarkImgBehind"     => false,
           "watermarkImgAlphaBlend" => $daynamic_params["watermark_blend"],
           "autoLangToFont"         => true,
-          "defaultPageNumStyle"    => "arabic-indic",
+          "defaultPageNumStyle"    => $this->page_number_style(),
         ), $order, $template_pdf_setting, $opts));
 
         $opts = apply_filters("puiw_generate_pdf_name_orderid_format", array(
@@ -1930,9 +1940,10 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           if (false !== strpos($markup, "{{{i18n:")) {
             $markup = preg_replace_callback('/\{\{\{i18n:([^{}]+)\}\}\}/', function ($m) {
               global $PeproUltimateInvoice;
+              $label = PeproUltimateInvoice_I18n::label($m[1]);
               // wording set under Translations for this language wins over the bundled one
-              $own = is_object($PeproUltimateInvoice) && isset($PeproUltimateInvoice->i18n) ? $PeproUltimateInvoice->i18n->override(trim($m[1])) : "";
-              return esc_html("" !== $own ? $own : translate($m[1], "pepro-ultimate-invoice"));
+              $own = is_object($PeproUltimateInvoice) && isset($PeproUltimateInvoice->i18n) ? $PeproUltimateInvoice->i18n->override(trim($label)) : "";
+              return esc_html("" !== $own ? $own : translate($label, "pepro-ultimate-invoice"));
             }, $markup);
           }
           return (string) apply_filters("puiw_template_part_markup", $markup, $file, $dir);
@@ -2316,7 +2327,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         // 'setAutoBottomMargin'    => true,
         // 'defaultPagebreakType'   => 'slice',
         'autoLangToFont'         => true,
-        'defaultPageNumStyle'    => 'arabic-indic',
+        'defaultPageNumStyle'    => $this->page_number_style(),
       ), $order, $template_pdf_setting, $opts));
       $opts = apply_filters("puiw_generate_pdf_name_orderid_format", array(
         "invoice_prefix" => $this->fn->get_invoice_prefix(),

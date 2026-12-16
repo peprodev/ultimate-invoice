@@ -4,8 +4,8 @@ Donate link: https://peprodev.com/donate
 Tags: woocommerce invoice, pdf invoice, persian, WooCommerce
 Requires at least: 5.0
 Tested up to: 7.1
-Version: 3.2.54
-Stable tag: 3.2.54
+Version: 3.2.55
+Stable tag: 3.2.55
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.2
@@ -174,6 +174,11 @@ Service terms: https://peprodev.com/terms  Privacy: https://peprodev.com/privacy
 == Changelog ==
 
 The source and all releases are on [GitHub](https://github.com/peprodev/ultimate-invoice).
+
+= v3.2.55 | 2026-12-16 | 1405-09-25 =
+- Fixed: the packing slip said "Reciever" and the invoice "Signaturer"; both labels are corrected, also in templates you duplicated, and wording set under Translations is kept
+- Fixed: the page number at the foot of a PDF follows the Digits setting, so an English invoice no longer prints it in Persian digits
+- Fixed: the Print and Get PDF buttons on the web invoice had no styling in the Aurora, Slate and Thermal templates
 
 = v3.2.54 | 2026-12-16 | 1405-09-25 =
 - Updating readme

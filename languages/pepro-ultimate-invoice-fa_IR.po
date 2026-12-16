@@ -4532,11 +4532,11 @@ msgid "Total"
 msgstr "جمع کل"
 
 #: include/admin/template-labels.php:57
-msgid "Store Signaturer:"
+msgid "Store Signature:"
 msgstr "مهر و امضای فروشنده:"
 
 #: include/admin/template-labels.php:58
-msgid "Customer Signaturer:"
+msgid "Customer Signature:"
 msgstr "مهر و امضای خریدار:"
 
 #: include/admin/template-labels.php:59

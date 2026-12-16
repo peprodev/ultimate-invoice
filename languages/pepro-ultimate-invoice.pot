@@ -4597,11 +4597,11 @@ msgid "Total"
 msgstr ""
 
 #: include/admin/template-labels.php:57
-msgid "Store Signaturer:"
+msgid "Store Signature:"
 msgstr ""
 
 #: include/admin/template-labels.php:58
-msgid "Customer Signaturer:"
+msgid "Customer Signature:"
 msgstr ""
 
 #: include/admin/template-labels.php:59

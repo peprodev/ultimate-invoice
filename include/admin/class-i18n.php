@@ -21,6 +21,13 @@ if (!class_exists("PeproUltimateInvoice_I18n")) {
     const OPT_STRINGS  = "puiw_lang_strings";
     const OPT_TEMPLATE = "puiw_lang_template";
     const OPT_SETTINGS = "puiw_lang_settings";
+    /* labels whose English text was corrected; a duplicated template and a shop's own
+       wording may still carry the old one */
+    protected static $renamed = array(
+      "Store Signaturer:"    => "Store Signature:",
+      "Customer Signaturer:" => "Customer Signature:",
+      "Reciever"             => "Receiver",
+    );
 
     protected $active     = "";
     protected $switched   = false;
@@ -308,8 +315,20 @@ if (!class_exists("PeproUltimateInvoice_I18n")) {
      * @return array
      */
     public function get_strings($lang) {
-      $all = (array) get_option(self::OPT_STRINGS, array());
-      return isset($all[$lang]) && is_array($all[$lang]) ? $all[$lang] : array();
+      $all  = (array) get_option(self::OPT_STRINGS, array());
+      $list = isset($all[$lang]) && is_array($all[$lang]) ? $all[$lang] : array();
+      foreach (self::$renamed as $old => $new) {
+        if (isset($list[$old]) && !isset($list[$new])) {
+          $list[$new] = $list[$old];
+        }
+      }
+      return $list;
+    }
+    /* the current English text of a template label */
+    public static function label($source) {
+      $source = (string) $source;
+      $key    = trim($source);
+      return isset(self::$renamed[$key]) ? self::$renamed[$key] : $source;
     }
 
     /**
