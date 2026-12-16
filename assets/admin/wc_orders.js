@@ -816,12 +816,17 @@
       });
     }
 
+    /* the dialogs take html, and these values come from customers */
+    function esc_html(text) {
+      return $("<i/>").text(text === undefined || text === null ? "" : text).html().replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
     /* Email Invoice to Customer */
     function puiw_act6(id) {
       var uID = id;
       var jc = $.confirm({
           title: _i18n.emailCustomerTitle,
-          content: _i18n.emailCustomerAsk.replace("%s",`<u>${CURRENT_ORDER_MAIL[id]}</u>`) + $checkboxforpdf,
+          content: _i18n.emailCustomerAsk.replace("%s",() => `<u>${esc_html(CURRENT_ORDER_MAIL[id])}</u>`) + $checkboxforpdf,
           boxWidth: '600px',
           icon: 'fa fa-envelope',
           closeIcon: true,
@@ -896,7 +901,7 @@
                     var links = [];
                     CURRENT_ADMINS_EMAILS = [];
                     $.each(result.data.emails,function(i,x){
-                      links.push(`<a target='_blank' rel='puiw_tooltip' title='${x}<br>${i}' href='users.php?s=${i}'>${i}</a>`);
+                      links.push(`<a target='_blank' rel='puiw_tooltip' title='${esc_html(esc_html(x))}&lt;br&gt;${esc_html(esc_html(i))}' href='users.php?s=${encodeURIComponent(i)}'>${esc_html(i)}</a>`);
                       CURRENT_ADMINS_EMAILS.push(i);
                     });
                     CURRENT_ADMINS = links.join(", ");

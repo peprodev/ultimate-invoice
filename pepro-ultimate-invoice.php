@@ -9,8 +9,8 @@ Developer: amirhp.com
 Author URI: https://peprodev.com/
 Developer URI: https://amirhp.com
 Plugin URI: https://peprodev.com/pepro-woocommerce-ultimate-invoice/
-Version: 3.2.51
-Stable tag: 3.2.51
+Version: 3.2.52
+Stable tag: 3.2.52
 Tested up to: 7.1
 WC tested up to: 11.2
 Requires at least: 5.0
@@ -60,7 +60,7 @@ if (!class_exists("PeproUltimateInvoice")) {
    */
   class PeproUltimateInvoice {
     public $td      = "pepro-ultimate-invoice";
-    public $version = "3.2.51";
+    public $version = "3.2.52";
     public $title   = "Ultimate Invoice";
     public $db_slug = "pepro-ultimate-invoice";
     public $plugin_dir;
@@ -344,9 +344,9 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
         $email = $order->get_billing_email();
         $wp_mail = $this->send_formatted_email($order_id, $email, true);
         if ($wp_mail) {
-          $note .= "<br />" . sprintf(__("Automatic Email sent to customer mail address:<br> %s", "pepro-ultimate-invoice"), $email);
+          $note .= "<br />" . sprintf(__("Automatic Email sent to customer mail address:<br> %s", "pepro-ultimate-invoice"), esc_html($email));
         } else {
-          $note .= "<br />" . sprintf(__("An error occured sending Automatic Email to customer mail address:<br> %s", "pepro-ultimate-invoice"), $email);
+          $note .= "<br />" . sprintf(__("An error occured sending Automatic Email to customer mail address:<br> %s", "pepro-ultimate-invoice"), esc_html($email));
         }
       }
       if ("automatic" == $this->tpl->get_send_invoices_via_email_admin()) {
@@ -389,9 +389,9 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           $email = $order->get_billing_email();
           $wp_mail = $this->send_formatted_email($order_id, $email, true);
           if ($wp_mail) {
-            $note .= "<br />" . sprintf(__("Automatic Email sent to customer mail address:<br> %s", "pepro-ultimate-invoice"), $email);
+            $note .= "<br />" . sprintf(__("Automatic Email sent to customer mail address:<br> %s", "pepro-ultimate-invoice"), esc_html($email));
           } else {
-            $note .= "<br />" . sprintf(__("An error occured sending Automatic Email to customer mail address:<br> %s", "pepro-ultimate-invoice"), $email);
+            $note .= "<br />" . sprintf(__("An error occured sending Automatic Email to customer mail address:<br> %s", "pepro-ultimate-invoice"), esc_html($email));
           }
         }
       }
@@ -1588,7 +1588,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       $total    = (float) $order->get_total();
       $email    = $order->get_billing_email();
       $id       = $order->get_id();
-      echo      "<script>var CURRENT_ORDER_MAIL = []; CURRENT_ORDER_MAIL['$id'] = '$email';</script>";
+      $this->mta->print_order_mail($id, $email);
       $url1     = home_url("?invoice={$id}");
       $url2     = home_url("?invoice-pdf={$id}");
       $url4     = home_url("?invoice-inventory={$id}");
@@ -2829,7 +2829,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
             $id = $order->get_id();
             $email = $order->get_billing_email();
             if (!empty($_POST['qparam'])) {
-              $email = $_POST['qparam'];
+              $email = array_values(array_filter(array_map("sanitize_email", array_filter((array) wp_unslash($_POST['qparam']), "is_scalar"))));
             }
             $advanced = false;
             if (!empty($_POST['eparam'])) {
@@ -2841,8 +2841,11 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
                 $g_GET = $puiw_send_mail_params_advanced;
 
                 if (isset($g_GET["tp"]) && !empty($g_GET["tp"])) {
-                  $opts["template"] = sanitize_text_field(base64_decode(urldecode($g_GET["tp"])));
-                  $opts["preinvoice_template"] = sanitize_text_field(base64_decode(urldecode($g_GET["tp"])));
+                  $requested = $this->print->validate_template_path(sanitize_text_field(base64_decode(urldecode($g_GET["tp"]))));
+                  if ($requested) {
+                    $opts["template"] = $requested;
+                    $opts["preinvoice_template"] = $requested;
+                  }
                 }
 
                 if (isset($g_GET["pclr"]) && !empty($g_GET["pclr"])) {
@@ -2870,7 +2873,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
                 $wp_mail = $this->send_formatted_email($order_id, $email, false);
               }
 
-              $email_label = (is_array($email) && count($email) > 0) ? (count($email) > 3 ? sprintf(__("%d emails", "pepro-ultimate-invoice"), count($email)) : implode("<br>", $email)) : $email;
+              $email_label = (is_array($email) && count($email) > 0) ? (count($email) > 3 ? sprintf(__("%d emails", "pepro-ultimate-invoice"), count($email)) : implode("<br>", array_map("esc_html", $email))) : esc_html($email);
 
               if ($wp_mail) {
                 wp_send_json_success(array("e" => $puiw_send_mail_params_advanced, "msg" => sprintf(__("Sending email to <br><strong>%s</strong><br>was successfully done", "pepro-ultimate-invoice"), $email_label)));

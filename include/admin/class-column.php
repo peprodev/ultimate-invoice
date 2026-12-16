@@ -138,16 +138,45 @@ if (!class_exists("PeproUltimateInvoice_Columns")) {
         wp_enqueue_script("pepro-ultimate-invoice-persian-date");
         wp_enqueue_script("pepro-ultimate-invoice-persian-datepicker");
         wp_enqueue_script("pepro-ultimate-invoice-orders-options");
-        echo          "<script>var CURRENT_ORDER_MAIL = [];</script>";
       }
       if ('ultimate_invoice' === $column) {
         $order    = wc_get_order($order_id);
         $total    = (float) $order->get_total();
         $email    = $order->get_billing_email();
         $id       = $order->get_id();
-        $col_data = "<script>CURRENT_ORDER_MAIL['$id'] = '$email';</script>" . $this->popup_html_data($id);
-        echo apply_filters("pepro_ultimate_invoice_orders_column_data", $col_data, $order_id ? $order_id : $post->ID);
+        $this->print_order_mail($id, $email);
+        $actions  = $this->popup_html_data($id);
+        $col_data = apply_filters("pepro_ultimate_invoice_orders_column_data", $actions, $order_id ? $order_id : $post->ID);
+        // whatever an add-on puts in the column may carry order data
+        echo $col_data === $actions ? $actions : wp_kses($col_data, $this->column_allowed_html());
       }
+    }
+    /**
+     * hand the billing email of an order to the orders script
+     *
+     * a quote is a valid character in an email address, and a guest types this one, so
+     * it is always written as encoded json and never put into the script by hand
+     *
+     * @method print_order_mail
+     * @param  int    $id
+     * @param  string $email
+     */
+    public function print_order_mail($id, $email) {
+      printf(
+        "<script>window.CURRENT_ORDER_MAIL = window.CURRENT_ORDER_MAIL || {}; window.CURRENT_ORDER_MAIL[%d] = %s;</script>",
+        absint($id),
+        wp_json_encode((string) $email, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+      );
+    }
+    /* what the orders column may hold: post markup plus the inline svg icons */
+    protected function column_allowed_html() {
+      $shape   = array("d" => true, "points" => true, "x" => true, "y" => true, "x1" => true, "x2" => true, "y1" => true, "y2" => true, "cx" => true, "cy" => true, "r" => true, "rx" => true, "ry" => true, "width" => true, "height" => true, "fill" => true, "stroke" => true, "stroke-width" => true, "stroke-linecap" => true, "stroke-linejoin" => true, "opacity" => true, "transform" => true);
+      $allowed = wp_kses_allowed_html("post");
+      $allowed["svg"] = array("class" => true, "xmlns" => true, "viewbox" => true, "width" => true, "height" => true, "fill" => true, "stroke" => true, "aria-hidden" => true, "focusable" => true, "role" => true);
+      foreach (array("path", "g", "rect", "circle", "ellipse", "line", "polyline", "polygon") as $tag) {
+        $allowed[$tag] = $shape;
+      }
+      return apply_filters("puiw_orders_column_allowed_html", $allowed);
     }
     public function popup_html_data($id, $mode = true) {
       // <a class='button pwui_opts' href='#' data-ref='{$id}'>"._x("Invoice Options","wc-orders-popup","pepro-ultimate-invoice")."</a>
