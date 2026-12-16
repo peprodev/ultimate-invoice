@@ -1,183 +1,166 @@
 === PeproDev Ultimate Invoice ===
-Contributors: peprodev, amirhpcom, pigmentdev, blackswanlab
+Contributors: peprodev, amirhpcom, blackswanlab
 Donate link: https://peprodev.com/donate
 Tags: woocommerce invoice, pdf invoice, persian, WooCommerce
 Requires at least: 5.0
 Tested up to: 7.1
-Version: 3.2.53
-Stable tag: 3.2.53
+Version: 3.2.54
+Stable tag: 3.2.54
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Advanced WooCommerce invoice plugin: create customizable HTML/PDF invoices, attach to emails, and let customers download styled invoices easily.
+PDF and HTML invoices, packing slips, POS receipts and inventory reports for WooCommerce, with multilingual, RTL and Jalali date support.
 
 == Description ==
 
-### Merry Christmas & Happy New Year 2026! 🎄🎉
-Thank you for using and supporting this free plugin! If you have any questions or need assistance, please ask on the WordPress support forum. We're here to help!
+PeproDev Ultimate Invoice turns every WooCommerce order into a printable invoice, as a web page and as a PDF. It also prints packing slips, POS roll receipts and warehouse inventory reports from the same order. It is made for shop owners who want invoices with their own logo, colours and wording, in the language their customers read, including right-to-left languages such as Persian.
 
-**Update to v2.2.3 to get the new Thermal Invoice feature and many more improvements!**
+Version 3 adds a setup wizard, a dashboard, new templates, per-language invoices and automatic settings backups.
 
------------------------
+### Documents
 
-## **Ultimate Invoice plugin for WooCommerce!**
+* **Invoice** as a web page (HTML) and as a PDF, with your page size, orientation, margins and font.
+* **POS receipt** for roll printers, cut to the length of its content.
+* **Packing slip** with sender and recipient blocks, as a web page or a PDF.
+* **Inventory report** for picking, with an optional storage rack number per product.
+* **Pre-invoice** that a logged-in customer can request from the cart, with its own template and colours.
+* Barcodes for the invoice number and the shipping tracking serial, and a QR code that links to the online invoice.
 
-Create customizable PDF/HTML invoices for WooCommerce, attach to Email, Packing Slips, Shipping Labels, Shipping Tracking, Single-shop feature and ...
-This plugin lets you to Generate Awesome Invoices for WooCommerce orders and:
+### Design
 
--   Download PDF invoices
--   Email Styled Invoices
--   Attach PDF to WC Emails
--   Attach PDF to Invoices Emails
--   Restrict Invoices Options
--   Full Invoice Customizations
--   Make your own Invoice Template
--   Make your own PDF Invoice Template
--   Make your own Inventory Report Template
--   Make your own Packing Slips Template
--   Alter plugins via Action/Filter hooks
--   and .....
+* 12 bundled templates: Default, Aurora, Slate, Thermal 58mm and Thermal 80mm, each in a left-to-right and a right-to-left build, plus a POS counter receipt and a pre-invoice template.
+* Three theme colours, with six built-in colour schemes and your own saved schemes.
+* Store logo, signature image, watermark, footer text, invoice title, number prefix, suffix and start number.
+* Switches for what is printed: store and customer details, dates, payment and shipping method, product image, SKU, weight, dimensions, tax, discount, coupons and notes.
+* A custom CSS editor for each output.
+* A template editor: duplicate a bundled template, edit its HTML and CSS, export it as a zip or import one.
 
-### Hot Features since Version 1.4 🔥
-- Bulk Download Invoices PDF as ZIP Archive
-- Bulk Print Invoices Inventory Reports
-- Bulk Print Invoices Shipping Slips
-- Export/Import Settings as JSON/PHP!
-- Developers 😍 Bundle your PDF/HTML Invoice Template with your Theme/Plugin ([read more](https://github.com/peprodev/ultimate-invoice/wiki/Add-Customized-External-Template-to-Ultimate-Invoice))
-- Added: Fully Compatibility with [PeproDev Ultimate Profile Solutions](https://wordpress.org/plugins/peprodev-ups/)
-- Added: Fully Compatibility with [WPC Product Bundles by WPClever](https://wpclever.net/downloads/product-bundles)
-- Added: Fully Compatibility with [WooCommerce Extra Product Options by ThemeComplete](https://codecanyon.net/item/woocommerce-extra-product-options/7908619)
-- Added: Fully Compatibility with *Any Standard* plugins that adds and shows Order item metas
-- Added: Added Integration Section in Settings
+### Languages, RTL and Jalali dates
 
+* An **Invoice language** setting: automatic, the order's language, or always one language installed in WordPress.
+* A **Page direction** setting: follow the template, force left to right, or force right to left, for every output.
+* A Translations panel to reword every printed text per language, and to set a different template, store name, address and footer for each language. The language list follows Polylang when it is active.
+* Jalali (Shamsi) dates with your own date format, and English, Arabic or Persian digits.
+* A bundled Persian translation and PDF fonts for Persian text and digits.
 
------------------------
+### Email and customer access
 
-### Made by Developers for Developers
-- [Github Wiki](https://github.com/peprodev/ultimate-invoice/wiki)
-- Over 190 Filter Hook
-- Over 15 Action Hook
-- Fully Translatable
-- Nice and Human Readable Variable Names
-- Separated Classes for Different purposes
-- Templates for HTML Invoice (tpl, css)
-- Templates for PDF Invoice (tpl, css)
-- Templates for Email Invoice (tpl, css)
-- Templates for Inventory Report (tpl, css)
-- Templates for Packing Slips(tpl, css)
-- Change Email Sending Settings (from, name, and ...)
-- Preserve email template style even in **Gmail**!
-- and ....
+* Send the invoice by email by hand, or automatically on the order statuses you choose, to the customer and to selected shop managers.
+* Attach the PDF invoice to WooCommerce emails.
+* Set the subject, the "From" name and the "From" address.
+* Customers get View Invoice and PDF Invoice buttons in My Account, for the order statuses you allow. The order received page can show the invoice itself.
+* Privacy settings decide whether customers and guests may open invoices, as HTML, PDF or both. Guest links are only accepted with the order key.
 
-### Invoice Items filtering
-- Show / Hide Store National Id
-- Show / Hide Store Registration Number
-- Show / Hide Store Economical Number
-- Show / Hide Customer Address
-- Show / Hide Customer Phone
-- Show / Hide Customer E-mail
-- Show / Hide Order Date
-- Show / Hide Payment method
-- Show / Hide Shipping method
-- Show / Hide Transaction Ref. ID
-- Show / Hide Product Image
-- Show / Hide Product Purchase note
-- Show / Hide Order Items
-- Show / Hide Order Total
-- Show / Hide Product Weight
-- Show / Hide Product Dimensions
-- Show / Hide Product SKU
-- Show / Hide Order Note
-- and ....
+### Order screen tools
 
-### Extras
-- Quick Shop Feature ( Purchase all products in one page )
-- Visual Composer Widget
-- Pre-order Invoices Status
-- Built in DARK MODE Support (Auto, Manual)
-- Disable WC Modern Dashboard
-- Date parsing templates
-- Jalali/Shamsi Date formats numbers?
-- English, Eastern Arabic and Persian Numbers style
-- RTL-ready
-- Automated Email sending system
-- Fully Woo-commerce integration
-- and ...
+* An Ultimate Invoice box on the order screen: open any document, mail the invoice to the customer, the shop managers or a custom list, and edit the tracking serial, shipped date, transaction ID, customer signature and notes.
+* Print one order with another template or colours without changing your settings.
+* HTML, PDF and POS invoice links in the orders list.
+* Bulk actions: download PDF invoices or POS invoices as a zip, print inventory reports or packing slips, and download packing slips as a zip or as one merged PDF.
 
+### Backup and migration
 
+* A copy of all settings is saved before each plugin update and before an import, reset or restore. You can also save one by hand.
+* Restore a copy in one click, download it as JSON or delete it. The newest 15 are kept.
+* Export and import settings as JSON, or export them as a PHP script.
+* Settings saved by version 2 are converted on update.
 
-### How can I report security bugs?
+### Other tools
 
-You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team help validate, triage and handle any security vulnerabilities. [Report a security vulnerability.](https://patchstack.com/database/vdp/pepro-ultimate-invoice)
+* Product bundles from WPC Product Bundles can be listed on the invoice (Integration panel).
+* Placeholders for Persian WooCommerce SMS messages: `{track_id}`, `{invoice_link}` and `{invoice_pdf_link}`.
+* An optional Quick Shop page through the `[puiw_quick_shop]` shortcode.
 
+### For developers
 
----
+* More than 300 filters, plus actions around invoice, slip and inventory rendering. The Developers panel lists every hook with a sample and a link to its source line.
+* Ship your own template with a theme or plugin through the `puiw_get_templates_list` filter: [external template guide](https://github.com/peprodev/ultimate-invoice/wiki/Add-Customized-External-Template-to-Ultimate-Invoice).
+* Declared compatible with WooCommerce High-Performance Order Storage (HPOS).
+* Documentation: [GitHub wiki](https://github.com/peprodev/ultimate-invoice/wiki). Source and issues: [github.com/peprodev/ultimate-invoice](https://github.com/peprodev/ultimate-invoice).
 
-#### Made by love in [Pepro Development Center](https://peprodev.com/).
-
-#### *[Pepro Dev](https://peprodev.com/) is a registered trademark of [Pepro Co](https://pepro.co/).*
+Made by [Pepro Development Center](https://peprodev.com/).
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins` directory, or install the plugin through the WordPress plugins screen directly.
+1. Install and activate WooCommerce. The plugin needs WordPress 5.0, WooCommerce 5.0 and PHP 7.4 or newer.
+1. In WordPress go to Plugins > Add New, search for "PeproDev Ultimate Invoice", then install and activate it. You can also upload the plugin folder to `/wp-content/plugins/` and activate it on the Plugins screen.
+1. A notice offers a short setup. Click "Start the setup" and go through its steps: your store details and logo, the template, colours and PDF font, what each invoice shows, and when invoices are emailed. Every answer can be changed later, and the setup can be run again from the plugin dashboard.
+1. To change anything else, open WooCommerce > Ultimate Invoice, or go to `yoursite.com/wp-admin/admin.php?page=wc-settings&tab=pepro_ultimate_invoice`.
+1. Open an order in WooCommerce > Orders. The Ultimate Invoice box holds the HTML invoice, PDF invoice, POS invoice, inventory report and packing slip of that order.
 
-1. Activate the plugin through the 'Plugins' screen in WordPress
-
-1. Navigate to `yoursite.com/wp-admin/admin.php?page=wc-settings&tab=pepro_ultimate_invoice` to change settings.
-
+If you update from version 2, your settings are kept and converted, a copy of them is saved first, and the same setup opens to show what changed.
 
 == Frequently Asked Questions ==
 
-= How can I report security bugs? =
+= In which language and direction are invoices printed? =
 
-You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team help validate, triage and handle any security vulnerabilities. [Report a security vulnerability.](https://patchstack.com/database/vdp/pepro-ultimate-invoice)
+Open Ultimate Invoice > Misc. and set "Invoice language". "Automatic" uses the language of the order, except that a left-to-right template on a right-to-left shop is printed in English, with English digits and Gregorian dates. You can also choose the order's language, or force one language installed in WordPress on every invoice, slip, receipt and email.
 
-= How can I show compact total order in PDF invoices? =
+The direction comes from the template: each bundled design has a left-to-right and a right-to-left build. "Page direction" under Theming can force left to right or right to left for every output.
 
-Use hook below and add it into your plugin or theme's `function.php`
+= How do I get Jalali (Shamsi) dates and Persian digits? =
 
-add_filter( "puiw_return_pdf_total_prices_as_single_price","__return_true");`
+In Ultimate Invoice > Misc., turn on "Convert Date to Jalali/Shamsi", set the date format, and choose English, Arabic or Persian digits. An invoice printed in a left-to-right language keeps English digits and Gregorian dates.
 
-= How can I contribute to this plugin? =
+= How do I change the logo, the template or the colours? =
 
-You can help us improve our works by committing your changes to our Github repository: [github.com/peprodev/ultimate-invoice](https://github.com/peprodev/ultimate-invoice)
+The logo and the other store details are under Store Details. The template, the three theme colours, the invoice title, numbering, signature and watermark are under Theming. To change the markup or stylesheet of a template, open Template Editor and duplicate a template first. Your copy is kept in the uploads folder, so a plugin update does not overwrite it.
 
+= How do I attach the PDF invoice to emails? =
+
+Open Ultimate Invoice > Email and tick "Attach PDF Invoices to mail" to add the PDF to WooCommerce emails. On the same panel you can send the invoice email automatically, to the customer and to selected shop managers, on the order statuses you pick. To send one by hand, use the "Send by e-mail" actions in the Ultimate Invoice box of the order.
+
+= Who can open an invoice? =
+
+Administrators and shop managers always can. Other staff roles can be allowed under Privacy. A logged-in customer can only open invoices of their own orders, and only if "Allow Customer/Users view invoices" is on. Guests are refused unless "Allow Guest Users view invoices" is on and the link carries the order key. For customers and for guests you choose HTML, PDF or both. Anyone else gets an "access denied" page.
+
+= An update changed my invoices. Can I go back to my old settings? =
+
+Yes. Open Ultimate Invoice > Migrate/Backup. A copy of all settings is saved before every plugin update, and before an import, reset or restore. Restore a copy in one click or download it as JSON. The newest 15 copies are kept in `uploads/pepro-ultimate-invoice/settings-backups`. The "Check after an update" card on the same panel converts settings stored in an older format.
+
+= Does it work with High-Performance Order Storage (HPOS)? =
+
+Yes. The plugin declares compatibility with HPOS. The orders list column, the bulk actions and the order screen box work with both the HPOS orders screen and the classic one.
+
+= Can I build my own invoice template? =
+
+Yes. For a quick change, duplicate a template in Template Editor and edit its HTML and CSS files there. You can export it as a zip and import it on another site. To ship a template inside your theme or plugin, add its `default.cfg` path through the `puiw_get_templates_list` filter. The steps are in the [external template guide](https://github.com/peprodev/ultimate-invoice/wiki/Add-Customized-External-Template-to-Ultimate-Invoice).
+
+= How can I show only the order total in PDF invoices? =
+
+Add this line to your theme's `functions.php` or to a small plugin. The PDF then prints the order total alone instead of the full list of totals:
+
+`add_filter( 'puiw_return_pdf_total_prices_as_single_price', '__return_true' );`
+
+= How can I report a security bug or contribute? =
+
+Report security bugs through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/pepro-ultimate-invoice). Patchstack validates and triages the report. Code contributions and other bug reports are welcome on [GitHub](https://github.com/peprodev/ultimate-invoice).
 
 == Screenshots ==
 
-1. Sample PDF Generated by plugin
-2. Store Details Setting
-3. Store Details Setting in Dark mode
-4. Invoices items Setting
-5. Invoices items Setting in Dark mode
-6. Miscellaneous Setting ( Disable WC New Dashboard and ...)
-7. Privacy Setting ( Access Manager )
-8. Barcode and QR Setting
-9. Inventory Report Setting
-10. Invoices template and theming setting
-11. WooCommerce Orders → Columns → Ultimate Invoice Options → Popup Toolbox
-12. WooCommerce Orders → Columns → Ultimate Invoice Options → Popup Toolbox → Email Invoice to Customer on the fly
-13. WooCommerce Orders → Columns → Ultimate Invoice Options → Popup Toolbox → View Invoice on the fly
-14. Edit Orders → Metabox → Ultimate Invoice Options
-
+1. A PDF invoice with barcodes for the invoice number and the tracking number, Persian digits and Jalali dates.
+2. Store Details settings: store name, logo, website, email, phone, registration numbers and address.
+3. The same Store Details settings in version 2, dark colours.
+4. Invoice Items settings on a Persian (right-to-left) admin: show or hide each part of the invoice, price, tax and discount display, and item sorting.
+5. Invoice Items settings in English, with the customer address template (version 2, dark colours).
+6. Misc. settings: date format, Jalali date conversion and the digit style.
+7. Privacy settings: who may view invoices, HTML or PDF output, and the allowed order statuses.
+8. Barcode and QR settings for invoices and shipping slips.
+9. Inventory report settings: which product details the report shows.
+10. Theming settings: invoice title, template, three theme colours, numbering, signature, watermark and footer.
+11. Orders list: the Ultimate Invoice column and its options menu for one order.
+12. Orders list: the confirmation dialog for emailing an invoice to the customer.
+13. Orders list: an inventory report previewed in a popup with a Print button.
+14. Order edit screen: the Ultimate Invoice box with documents, email and order detail actions.
+15. Theming settings: choosing a colour scheme for the invoice and the pre-invoice.
 
 == Upgrade Notice ==
 
 = 3.2.53 =
 Security release: fixes three cross-site scripting vulnerabilities in 3.2.50 and earlier. Please update right away.
-
-**Merry Christmas & Happy New Year 2026! 🎄🎉**
-
-Upgrade to enjoy the latest features and security improvements.
-
-Thank you for using and supporting this free plugin! If you have any questions or need assistance, please ask on the WordPress support forum. We're here to help!
-
-This update adds full thermal printer support, improves WooCommerce HPOS compatibility, and includes important PDF and performance improvements. Recommended for all users.
-
-For full changelog please view [Github Repo.](https://github.com/peprodev/ultimate-invoice)
 
 == External services ==
 
@@ -190,11 +173,10 @@ Service terms: https://peprodev.com/terms  Privacy: https://peprodev.com/privacy
 
 == Changelog ==
 
-**Merry Christmas & Happy New Year 2026! 🎄🎉**
+The source and all releases are on [GitHub](https://github.com/peprodev/ultimate-invoice).
 
-Thank you for using and supporting this free plugin! If you have any questions or need assistance, please ask on the WordPress support forum. We're here to help!
-
-For full changelog please view [Github Repo.](https://github.com/peprodev/ultimate-invoice)
+= v3.2.54 | 2026-12-16 | 1405-09-25 =
+- Updating readme
 
 = v3.2.53 | 2026-12-16 | 1405-09-25 =
 - Security: fixed a stored cross-site scripting through the store logo and other template values on invoices, packing slips and the inventory report (reported by ashv4ni through Patchstack). Every value is escaped for the place it is printed in: address, attribute, stylesheet or text

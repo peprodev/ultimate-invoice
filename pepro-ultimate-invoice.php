@@ -2,15 +2,15 @@
 /*
 Plugin Name: PeproDev Ultimate Invoice
 Description: The Most Advanced Invoice Plugin you were looking for! Create customizable PDF/HTML invoices for WooCommerce, attach to Email, Inventory Report, Shipping Labels, Shipping Tracking, Single-shop feature and ...
-Contributors: peprodev, amirhpcom, pigmentdev, blackswanlab
+Contributors: peprodev, amirhpcom, blackswanlab
 Tags: woocommerce invoice, pdf invoice, persian
 Author: Pepro Dev. Group
 Developer: amirhp.com
 Author URI: https://peprodev.com/
 Developer URI: https://amirhp.com
 Plugin URI: https://peprodev.com/pepro-woocommerce-ultimate-invoice/
-Version: 3.2.53
-Stable tag: 3.2.53
+Version: 3.2.54
+Stable tag: 3.2.54
 Tested up to: 7.1
 WC tested up to: 11.2
 Requires at least: 5.0
@@ -60,7 +60,7 @@ if (!class_exists("PeproUltimateInvoice")) {
    */
   class PeproUltimateInvoice {
     public $td      = "pepro-ultimate-invoice";
-    public $version = "3.2.53";
+    public $version = "3.2.54";
     public $title   = "Ultimate Invoice";
     public $db_slug = "pepro-ultimate-invoice";
     public $plugin_dir;
