@@ -9,8 +9,8 @@ Developer: amirhp.com
 Author URI: https://peprodev.com/
 Developer URI: https://amirhp.com
 Plugin URI: https://peprodev.com/pepro-woocommerce-ultimate-invoice/
-Version: 3.2.52
-Stable tag: 3.2.52
+Version: 3.2.53
+Stable tag: 3.2.53
 Tested up to: 7.1
 WC tested up to: 11.2
 Requires at least: 5.0
@@ -60,7 +60,7 @@ if (!class_exists("PeproUltimateInvoice")) {
    */
   class PeproUltimateInvoice {
     public $td      = "pepro-ultimate-invoice";
-    public $version = "3.2.52";
+    public $version = "3.2.53";
     public $title   = "Ultimate Invoice";
     public $db_slug = "pepro-ultimate-invoice";
     public $plugin_dir;
@@ -946,6 +946,9 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       add_action("admin_menu", array($this, "admin_menu"), 1000);
       add_action("admin_init", array($this, "admin_init"));
       \peproulitmateinvoice\PeproUltimateInvoice_Snapshots::init();
+      foreach (self::$url_settings as $option) {
+        add_filter("sanitize_option_{$option}", array(__CLASS__, "sanitize_url_setting"));
+      }
       // shop management only, never registered for visitors
       add_action("wp_ajax_puiw_{$this->td}", array($this, "handel_ajax_req"));
       // the cart and quick shop widgets have an endpoint and a nonce of their own
@@ -1062,7 +1065,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
         }
         if ( $key != "order_total" ){
           ?>
-            <tr class="puiw_totalrow <?php echo $key;?>">
+            <tr class="puiw_totalrow <?php echo esc_attr($key); ?>">
               <th colspan="2"><?php echo esc_html( $total['label'] ); ?></th>
               <td width="4cm" colspan="1"><?php echo ( "payment_method" == $key ) ? esc_html( $total['value'] ) : wp_kses_post( $total['value'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
             </tr>
@@ -2952,7 +2955,8 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
               foreach ((array) wp_unslash($_POST['lparam']) as $key => $value) {
                 // the multiselects store arrays, and sanitize_text_field() turns an array
                 // into an empty string, so a straight import used to blank every one of them
-                $wc_opt[sanitize_key($key)] = $this->sanitize_setting_value($value);
+                $key          = sanitize_key($key);
+                $wc_opt[$key] = $this->sanitize_setting_value($value, $key);
               }
               $wc_opt_count = $this->change_default_settings("MODIFY", $wc_opt);
             }
@@ -3075,22 +3079,65 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       wp_send_json_error(array("msg" => __('Incorrect data!', "pepro-ultimate-invoice")));
     }
     /**
-     * clean one imported setting, keeping arrays as arrays
+     * clean one imported setting by what it holds, keeping arrays as arrays
      *
      * @method sanitize_setting_value
-     * @param mixed $value
+     * @param mixed  $value
+     * @param string $key   option name
      * @return mixed
-     * @version 1.0.0
+     * @version 1.1.0
      * @since 3.2.5
      */
-    public function sanitize_setting_value($value) {
+    public function sanitize_setting_value($value, $key = "") {
       if (is_array($value)) {
-        return array_map(array($this, "sanitize_setting_value"), $value);
+        $clean = array();
+        foreach ($value as $index => $item) {
+          $clean[is_int($index) ? $index : sanitize_text_field($index)] = $this->sanitize_setting_value($item, $key);
+        }
+        return $clean;
       }
       if (is_bool($value) || is_int($value) || is_float($value)) {
         return $value;
       }
-      return sanitize_text_field((string) $value);
+      $value = (string) $value;
+      if (in_array($key, self::$url_settings, true)) {
+        return self::sanitize_url_setting($value);
+      }
+      if (preg_match('/_theme_color\d?$/', $key)) {
+        return (string) sanitize_hex_color($value);
+      }
+      if (preg_match('/_css_style$/', $key)) {
+        return trim(wp_strip_all_tags($value));
+      }
+      if ("puiw_email_from_address" === $key) {
+        return sanitize_email($value);
+      }
+      if (in_array($key, array("puiw_invoices_footer", "puiw_preorder_shopmngr_extra_note", "puiw_preorder_customer_extra_note", "puiw_address_display_method"), true)) {
+        return wp_kses_post($value);
+      }
+      $value = sanitize_text_field($value);
+      // names and phrases may hold a quote, a switch, a size or a template path never does
+      if (preg_match('/^puiw_(?:store_|email_|invoice_(?:title|prefix|suffix)$|user_uin_label$|woosb_.*_prefix$)/', $key)) {
+        return $value;
+      }
+      return str_replace(array('"', "'", "<", ">", "`"), "", $value);
+    }
+    /* settings that are printed as an address */
+    protected static $url_settings = array("puiw_store_logo", "puiw_signature", "puiw_watermark", "puiw_store_website");
+    /**
+     * runs on every save of those settings, whichever way it comes in
+     *
+     * @method sanitize_url_setting
+     * @param  mixed $value
+     * @return string
+     * @since  3.2.53
+     */
+    public static function sanitize_url_setting($value) {
+      $value = is_scalar($value) ? trim((string) $value) : "";
+      if (preg_match('~^data:image/[a-z0-9.+\-]+;base64,[a-z0-9+/=\s]*$~i', $value)) {
+        return $value;
+      }
+      return esc_url_raw($value, array("http", "https"));
     }
     /**
      * list woocommerce managers and administrators

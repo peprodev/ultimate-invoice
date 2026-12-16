@@ -169,7 +169,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         "watermark_blend"                        => $this->fn->get_watermark_blend(),
         "watermark_opacity"                      => $this->fn->get_watermark_opacity(),
         "watermark_opacity_10"                   => $this->fn->get_watermark_opacity() / 100,
-        "invoices_footer"                        => $this->fn->get_invoices_footer(),
+        "invoices_footer"                        => wp_kses_post((string) $this->fn->get_invoices_footer()),
         "show_custom_footer"                     => empty($this->fn->get_invoices_footer()) ? "no" : "yes",
         "show_signature"                         => $this->fn->get_show_signatures(),
         "show_shelf_number_id"                   => $this->fn->get_show_shelf_number_id(),
@@ -304,7 +304,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         ),
         apply_filters(
           "puiw_printinvoice_address_template_replace",
-          array(
+          array_map("esc_html", array(
             $opts["customer_fname"],
             $opts["customer_lname"],
             $opts["customer_company"],
@@ -317,11 +317,11 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
             $opts["customer_email"],
             $opts["customer_phone"],
             $opts["customer_uin"]
-          ),
+          )),
           $opts,
           $order
         ),
-        $address_display_method
+        wp_kses_post($address_display_method)
       );
       // $opts["customer_address"]        = ($use_billing == "billing") ? $order->get_formatted_billing_address() : $order->get_formatted_shipping_address();
       $opts["invoice_track_id"]           = $order->get_meta('puiw_invoice_track_id', true);
@@ -634,6 +634,123 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         $opt,
         $order
       ));
+    }
+    /**
+     * put one value into a template, escaped for the place it lands in
+     *
+     * inside a tag it is an attribute value (an address for src and href), inside a
+     * <style> it is css, anywhere else it is text. Only the last one may be markup, and
+     * only when $mode says so: "text", "html" for post markup, "raw" for markup the
+     * plugin built itself
+     *
+     * @method fill_markup
+     * @param  string $markup
+     * @param  string $key
+     * @param  mixed  $value
+     * @param  string $mode  text|html|raw
+     * @return string
+     * @since  3.2.53
+     */
+    protected function fill_markup($markup, $key, $value, $mode = "text") {
+      $token = "{{{{$key}}}}";
+      if (false === strpos($markup, $token)) {
+        return $markup;
+      }
+      $value = is_scalar($value) ? (string) $value : "";
+      $quote = preg_quote($token, "~");
+      $text  = "raw" === $mode ? $value : ("html" === $mode ? self::kses($value) : esc_html(wp_strip_all_tags($value, true)));
+      $html  = preg_replace_callback(
+        '~<style\b[^>]*>.*?</style\s*>|<!--.*?-->|<[a-z](?:[^<>"\']++|"[^"]*+"|\'[^\']*+\')*+>|' . $quote . '~is',
+        function ($m) use ($token, $key, $value, $text) {
+          if ($m[0] === $token) {
+            return $text;
+          }
+          if (false === strpos($m[0], $token)) {
+            return $m[0];
+          }
+          if (0 === stripos($m[0], "<style")) {
+            return $this->fill_css($m[0], $key, $value);
+          }
+          return $this->fill_tag($m[0], $token, $value);
+        },
+        $markup
+      );
+      // pcre gave up on the markup: the escaped form is right in an attribute and in text
+      return null === $html ? str_replace($token, esc_attr(wp_strip_all_tags($value, true)), $markup) : $html;
+    }
+    /* post markup, plus the two things a WooCommerce price carries on top of it */
+    protected static function kses($value) {
+      $allowed = wp_kses_allowed_html("post");
+      $allowed["bdi"]  = array("dir" => true, "class" => true);
+      $allowed["span"] = array_merge(isset($allowed["span"]) && is_array($allowed["span"]) ? $allowed["span"] : array(), array("translate" => true));
+      return wp_kses($value, $allowed);
+    }
+    /* one tag, every attribute that holds the placeholder */
+    protected function fill_tag($tag, $token, $value) {
+      $plain = wp_strip_all_tags($value, true);
+      $tag   = preg_replace_callback(
+        '~([a-z_:@][a-z0-9_:.\-]*)(\s*=\s*)("[^"]*+"|\'[^\']*+\')~i',
+        function ($m) use ($token, $plain) {
+          if (false === strpos($m[3], $token)) {
+            return $m[0];
+          }
+          $name = strtolower($m[1]);
+          if (0 === strpos($name, "on")) {
+            $safe = esc_js($plain);
+          } elseif (in_array($name, array("src", "href", "action", "formaction", "poster", "background", "data", "xlink:href"), true) && 1 === strpos($m[3], $token)) {
+            $safe = self::clean_url($plain);
+          } else {
+            $safe = esc_attr($plain);
+          }
+          return $m[1] . $m[2] . str_replace($token, $safe, $m[3]);
+        },
+        $tag
+      );
+      // a placeholder outside quotes cannot be trusted with spaces or an equals sign
+      return str_replace($token, esc_attr(preg_replace('/[\s"\'=<>`]+/', "", $plain)), (string) $tag);
+    }
+    /**
+     * put one value into a stylesheet, where it may not end the string, the rule or the
+     * <style> element it is in
+     *
+     * @method fill_css
+     * @param  string $css
+     * @param  string $key
+     * @param  mixed  $value
+     * @return string
+     * @since  3.2.53
+     */
+    protected function fill_css($css, $key, $value) {
+      $token = "{{{{$key}}}}";
+      if (false === strpos($css, $token)) {
+        return $css;
+      }
+      $value = is_scalar($value) ? (string) $value : "";
+      if ("_css_style" === substr($key, -10)) {
+        // a stylesheet of the shop's own, all of it is css
+        $value = preg_replace('~</?\s*(?:style|script)\b[^>]*>?~i', "", $value);
+      } elseif ("watermark" === $key || "CURENT_DIR_URL" === $key) {
+        $value = str_replace(array("(", ")", "\\", "&#038;", "&#039;"), array("%28", "%29", "", "&", "%27"), self::clean_url($value));
+      } else {
+        $value = preg_replace('/[<>{}"\'\\\\]/', "", wp_strip_all_tags($value, true));
+      }
+      return str_replace($token, $value, $css);
+    }
+    /**
+     * an address fit for src, href or url(): http(s), a path of this site, or an
+     * inline raster image
+     *
+     * @method clean_url
+     * @param  string $url
+     * @return string
+     * @since  3.2.53
+     */
+    public static function clean_url($url) {
+      $url = trim((string) $url);
+      if (preg_match('~^data:im(?:age|g)/[a-z0-9.+\-]+;base64,[a-z0-9+/=\s]*$~i', $url)) {
+        return $url;
+      }
+      return esc_url($url, array("http", "https", "mailto", "tel"));
     }
     public function get_preserve_html_tags($opt, $order) {
       return apply_filters(
@@ -1194,7 +1311,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           if (!in_array($key, $keepOriginalENnumbers)) {
             $value = $this->fn->parse_number($value);
           }
-          $product_row = str_replace("{{{{$key}}}}", $value, $product_row);
+          $product_row = $this->fill_markup($product_row, $key, $value, "img" === $key || "description" === $key ? "raw" : "html");
         }
         $opt["invoice_products_list"] .= $product_row;
       }
@@ -1203,11 +1320,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $value = $this->fn->parse_number($value);
         }
         $value = apply_filters("puiw_printinvoice_create_html_options_{$key}_value", $value, $key, $order);
-        if (!in_array($key, $keepOriginalHTMLtags)) {
-          $template = str_replace("{{{{$key}}}}", wp_strip_all_tags($value, 1), ($template));
-        } else {
-          $template = str_replace("{{{{$key}}}}", $value, $template);
-        }
+        $template = $this->fill_markup($template, $key, $value, in_array($key, $keepOriginalHTMLtags) ? "raw" : "text");
       }
       if (apply_filters("puiw_printinvoice_return_html_minfied", true, $template, $opt, $order)) {
         $template = $this->minify_html($template);
@@ -2495,7 +2608,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           if (!in_array($key, $keepOriginalENnumbers)) {
             $value = $this->fn->parse_number($value);
           }
-          $product_row = str_replace("{{{{$key}}}}", $value, $product_row);
+          $product_row = $this->fill_markup($product_row, $key, $value, "img" === $key || "description" === $key ? "raw" : "html");
         }
         $opt["invoice_products_list"] .= $product_row;
       }
@@ -2504,13 +2617,8 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $value = $this->fn->parse_number($value);
         }
         $value = apply_filters("puiw_printslips_create_html_options_{$key}_value", $value, $key, $order);
-        if (!in_array($key, $keepOriginalHTMLtags)) {
-          $template_css = str_replace("{{{{$key}}}}", wp_strip_all_tags($value, 1), ($template_css));
-          $template      = str_replace("{{{{$key}}}}", wp_strip_all_tags($value, 1), ($template));
-        } else {
-          $template_css = str_replace("{{{{$key}}}}", $value, $template_css);
-          $template      = str_replace("{{{{$key}}}}", $value, $template);
-        }
+        $template_css = $this->fill_css($template_css, $key, $value);
+        $template     = $this->fill_markup($template, $key, $value, in_array($key, $keepOriginalHTMLtags) ? "raw" : "text");
       }
       if (apply_filters("puiw_printslips_return_html_minfied", true, $template, $opt, $order)) {
         $template = $this->minify_html($template);
@@ -2715,7 +2823,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           if (!in_array($key, $keepOriginalENnumbers)) {
             $value = $this->fn->parse_number($value);
           }
-          $product_row = str_replace("{{{{$key}}}}", $value, $product_row);
+          $product_row = $this->fill_markup($product_row, $key, $value, "img" === $key || "description" === $key ? "raw" : "html");
         }
         $opt["invoice_products_list"] .= $product_row;
       }
@@ -2724,11 +2832,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $value = $this->fn->parse_number($value);
         }
         $value = apply_filters("puiw_printinventory_create_html_options_{$key}_value", $value, $key, $order);
-        if (!in_array($key, $keepOriginalHTMLtags)) {
-          $template = str_replace("{{{{$key}}}}", wp_strip_all_tags($value, 1), ($template));
-        } else {
-          $template = str_replace("{{{{$key}}}}", $value, $template);
-        }
+        $template = $this->fill_markup($template, $key, $value, in_array($key, $keepOriginalHTMLtags) ? "raw" : "text");
       }
       if (apply_filters("puiw_printinventory_return_html_minfied", true, $template, $opt, $order)) {
         $template = $this->minify_html($template);
@@ -2808,11 +2912,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $value = $this->fn->parse_number($value);
         }
         $value = apply_filters("puiw_printinvoice_create_html_options_{$key}_value", $value, $key, $order);
-        if (!in_array($key, $keepOriginalHTMLtags)) {
-          $template = str_replace("{{{{$key}}}}", wp_strip_all_tags($value, 1), ($template));
-        } else {
-          $template = str_replace("{{{{$key}}}}", $value, $template);
-        }
+        $template = $this->fill_css($template, $key, $value);
       }
       return $template;
     }
@@ -2993,7 +3093,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
       echo '<table style="width: 100%;float: left;">';
       foreach ($order->get_order_item_totals() as $key => $total) {
         ?>
-        <tr class="puiw_totalrow <?php echo $key; ?>">
+        <tr class="puiw_totalrow <?php echo esc_attr($key); ?>">
           <th style="border: none;" scope="row"><?php echo esc_html($total['label']); ?></th>
           <td style="border: none;"><?php echo ('payment_method' === $key) ? esc_html($total['value']) : wp_kses_post($total['value']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                                     ?></td>

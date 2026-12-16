@@ -4,8 +4,8 @@ Donate link: https://peprodev.com/donate
 Tags: woocommerce invoice, pdf invoice, persian, WooCommerce
 Requires at least: 5.0
 Tested up to: 7.1
-Version: 3.2.52
-Stable tag: 3.2.52
+Version: 3.2.53
+Stable tag: 3.2.53
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.2
@@ -166,6 +166,9 @@ You can help us improve our works by committing your changes to our Github repos
 
 == Upgrade Notice ==
 
+= 3.2.53 =
+Security release: fixes three cross-site scripting vulnerabilities in 3.2.50 and earlier. Please update right away.
+
 **Merry Christmas & Happy New Year 2026! 🎄🎉**
 
 Upgrade to enjoy the latest features and security improvements.
@@ -192,6 +195,10 @@ Service terms: https://peprodev.com/terms  Privacy: https://peprodev.com/privacy
 Thank you for using and supporting this free plugin! If you have any questions or need assistance, please ask on the WordPress support forum. We're here to help!
 
 For full changelog please view [Github Repo.](https://github.com/peprodev/ultimate-invoice)
+
+= v3.2.53 | 2026-12-16 | 1405-09-25 =
+- Security: fixed a stored cross-site scripting through the store logo and other template values on invoices, packing slips and the inventory report (reported by ashv4ni through Patchstack). Every value is escaped for the place it is printed in: address, attribute, stylesheet or text
+- Security: logo, signature, watermark and website settings only accept a web address or an inline image, and an imported setting is validated by its type
 
 = v3.2.52 | 2026-12-16 | 1405-09-25 =
 - Security: fixed a stored cross-site scripting through the billing email on the orders list and the order screen (reported by V1T through Patchstack). The email is written as encoded JSON, and escaped in the send-invoice dialogs, order notes and messages
