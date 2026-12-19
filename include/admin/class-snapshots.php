@@ -43,7 +43,7 @@ if (!class_exists("PeproUltimateInvoice_Snapshots")) {
         return false;
       }
       if (!file_exists("$dir/.htaccess")) {
-        @file_put_contents("$dir/.htaccess", "Require all denied\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+        @file_put_contents("$dir/.htaccess", "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
       }
       if (!file_exists("$dir/index.php")) {
         @file_put_contents("$dir/index.php", "<?php // Silence is golden.\n");
@@ -98,7 +98,7 @@ if (!class_exists("PeproUltimateInvoice_Snapshots")) {
         preg_replace('/[^0-9a-z.\-]/i', "", $version),
         gmdate("Ymd-His"),
         sanitize_key($reason),
-        strtolower(wp_generate_password(10, false, false))
+        bin2hex(random_bytes(16))
       );
       $json = wp_json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
       if (false === $json || false === @file_put_contents("$dir/$name", $json)) {

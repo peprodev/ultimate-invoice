@@ -9,8 +9,8 @@ Developer: amirhp.com
 Author URI: https://peprodev.com/
 Developer URI: https://amirhp.com
 Plugin URI: https://peprodev.com/pepro-woocommerce-ultimate-invoice/
-Version: 3.2.55
-Stable tag: 3.2.55
+Version: 3.2.56
+Stable tag: 3.2.56
 Tested up to: 7.1
 WC tested up to: 11.2
 Requires at least: 5.0
@@ -60,7 +60,7 @@ if (!class_exists("PeproUltimateInvoice")) {
    */
   class PeproUltimateInvoice {
     public $td      = "pepro-ultimate-invoice";
-    public $version = "3.2.55";
+    public $version = "3.2.56";
     public $title   = "Ultimate Invoice";
     public $db_slug = "pepro-ultimate-invoice";
     public $plugin_dir;
@@ -439,11 +439,13 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       $pdf_path    = "";
       if ($attach) {
         $namedir = $this->print->get_pdf_temp_dir();
-        $namedir = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir);
+        $namedir = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir, $order_id);
         $invcPDF = $this->print->create_pdf($order_id, false, "S", false);
         if ($invcPDF && is_readable("$namedir/$invcPDF")) {
-          $pdf_path      = "$namedir/$invcPDF";
-          $attachments[] = $pdf_path;
+          $pdf_path = "$namedir/$invcPDF";
+          $this->print->discard_later($pdf_path);
+          // the key is the name the customer sees, the file on disk has a random one
+          $attachments[$this->print->public_file_name($invcPDF)] = $pdf_path;
         }
       }
       $wp_mail = wp_mail($email, $subject, $invc, array('Content-Type: text/html; charset=UTF-8', "From: {$this->tpl->get_email_from_name()} <{$this->tpl->get_email_from_address()}>"), $attachments);
@@ -684,6 +686,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
             $file = $this->print->create_slips_pdf($order_id, false, "S", false);
             if ($file && is_readable("$temp_dir/$file")) {
               $pdfs[] = "$temp_dir/$file";
+              $this->print->discard_later("$temp_dir/$file");
             }
           }
           if (empty($pdfs)) {
@@ -715,13 +718,14 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           $name_dir = $this->print->get_pdf_temp_dir();
           if (!file_exists($name_dir)) @mkdir($name_dir, 0777, true);
           $name_dot_ext = "PackingSlips-$date_time-$random.zip";
-          $zip_file     = "{$name_dir}/{$name_dot_ext}";
+          $zip_file     = "{$name_dir}/" . $this->print->add_random_suffix($name_dot_ext);
+          $this->print->discard_later($zip_file);
           file_exists($zip_file) and unlink($zip_file);
           $zip = new \ZipArchive;
           if ($zip->open($zip_file, $zip::CREATE | $zip::OVERWRITE) !== TRUE) {
             wp_die(esc_html__("Failed creating zip archive!", "pepro-ultimate-invoice"), esc_html__("Error", "pepro-ultimate-invoice"), array("back_link" => true));
           }
-          foreach ($pdfs as $file) @$zip->addFile($file, basename($file));
+          foreach ($pdfs as $file) @$zip->addFile($file, $this->print->public_file_name($file));
           $zip->close();
           foreach ($pdfs as $file) { is_file($file) and unlink($file); }
           header("Content-type: application/force-download");
@@ -745,8 +749,12 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
               if ($order) { $i++;
                 $order_ids_valid[] = $order_id;
                 $pdf_temp = $this->print->create_pdf((int)$order_id, false, "S", false);
-                if (file_exists($this->print->get_pdf_temp_dir() . "/$pdf_temp")) { $pdfs[] = $this->print->get_pdf_temp_dir() . "/$pdf_temp"; }
-                $order_ids_name[] = "FILE {$i}: {$pdf_temp}" . PHP_EOL . "MD5: " . md5_file($this->print->get_pdf_temp_dir() . "/$pdf_temp") . PHP_EOL . "SHA1: " . sha1_file($this->print->get_pdf_temp_dir() . "/$pdf_temp") . PHP_EOL;
+                $pdf_path = $this->print->get_pdf_temp_dir() . "/$pdf_temp";
+                if ($pdf_temp && is_file($pdf_path)) {
+                  $pdfs[] = $pdf_path;
+                  $this->print->discard_later($pdf_path);
+                  $order_ids_name[] = "FILE {$i}: " . $this->print->public_file_name($pdf_path) . PHP_EOL . "MD5: " . md5_file($pdf_path) . PHP_EOL . "SHA1: " . sha1_file($pdf_path) . PHP_EOL;
+                }
               }
             } catch (\Throwable $th) {
               //throw $th;
@@ -758,11 +766,12 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           if (!file_exists($name_dir)) @mkdir($name_dir, 0777, true);
           $random = wp_generate_password(8, false, false);
           $name_dot_ext = "InvoicesArchive-$date_time-$random.zip";
-          $zip_file = "{$name_dir}/{$name_dot_ext}";
+          $zip_file = "{$name_dir}/" . $this->print->add_random_suffix($name_dot_ext);
+          $this->print->discard_later($zip_file);
           file_exists($zip_file) and unlink($zip_file);
           $zip = new \ZipArchive;
           if ($zip->open($zip_file, $zip::CREATE | $zip::OVERWRITE) === TRUE) {
-            foreach ($pdfs as $file) @$zip->addFile($file, basename($file));
+            foreach ($pdfs as $file) @$zip->addFile($file, $this->print->public_file_name($file));
             $comments_lines = array(
               "== WooCommerce PDF Invoices Zipped Archive File ==",
               "Created by *Pepro Ultimate Invoice for WooCommerce* v{$this->version}",
@@ -804,8 +813,12 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
                 $order_ids_valid[] = $order_id;
                 $this->setup_thermal_invoice();
                 $pdf_temp = $this->print->create_pdf((int)$order_id, false, "S", false, true);
-                if (file_exists($this->print->get_pdf_temp_dir() . "/$pdf_temp")) { $pdfs[] = $this->print->get_pdf_temp_dir() . "/$pdf_temp"; }
-                $order_ids_name[] = "FILE {$i}: $pdf_temp" . PHP_EOL . "MD5: " . md5_file($this->print->get_pdf_temp_dir() . "/$pdf_temp") . PHP_EOL . "SHA1: " . sha1_file($this->print->get_pdf_temp_dir() . "/$pdf_temp") . PHP_EOL;
+                $pdf_path = $this->print->get_pdf_temp_dir() . "/$pdf_temp";
+                if ($pdf_temp && is_file($pdf_path)) {
+                  $pdfs[] = $pdf_path;
+                  $this->print->discard_later($pdf_path);
+                  $order_ids_name[] = "FILE {$i}: " . $this->print->public_file_name($pdf_path) . PHP_EOL . "MD5: " . md5_file($pdf_path) . PHP_EOL . "SHA1: " . sha1_file($pdf_path) . PHP_EOL;
+                }
               }
             } catch (\Throwable $th) {
               //throw $th;
@@ -817,11 +830,12 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           if (!file_exists($name_dir)) @mkdir($name_dir, 0777, true);
           $random = wp_generate_password(8, false, false);
           $name_dot_ext = "InvoicesPOSArchive-$date_time-$random.zip";
-          $zip_file = "{$name_dir}/{$name_dot_ext}";
+          $zip_file = "{$name_dir}/" . $this->print->add_random_suffix($name_dot_ext);
+          $this->print->discard_later($zip_file);
           file_exists($zip_file) and unlink($zip_file);
           $zip = new \ZipArchive;
           if ($zip->open($zip_file, $zip::CREATE | $zip::OVERWRITE) === TRUE) {
-            foreach ($pdfs as $file) @$zip->addFile($file, basename($file));
+            foreach ($pdfs as $file) @$zip->addFile($file, $this->print->public_file_name($file));
             $comments_lines = array(
               "== WooCommerce PDF Invoices Zipped Archive File ==",
               "Created by *Pepro Ultimate Invoice for WooCommerce* v{$this->version}",
@@ -1002,6 +1016,8 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
           update_option("puiw_upgraded_from", (string) get_option("puiw_last_import_version", ""), false);
         }
         $this->change_default_settings("SET");
+        // older versions left invoices with guessable names in the temp folder
+        $this->print->prune_pdf_temp_dir();
         update_option("puiw_last_import_version", $this->version);
       }
     }
@@ -1115,12 +1131,22 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       }
       return $actions;
     }
+    /**
+     * write the invoice pdf of an order to the private temp folder, for other plugins
+     *
+     * the file holds customer data and has a new random name on every call. Delete it
+     * as soon as you are done with it, what is left is pruned after about an hour.
+     *
+     * @method make_pdf_file
+     * @param int $order_id
+     * @return string|false absolute path
+     */
     public function make_pdf_file($order_id = 0) {
       $order = wc_get_order($order_id);
       if (!$order_id || !$order) return false;
       $pdf_temp = $this->print->create_pdf((int) $order_id, false, "S", false);
       $pdf_file = $this->print->get_pdf_temp_dir() . "/$pdf_temp";
-      if (file_exists($pdf_file)) return $pdf_file;
+      if ($pdf_temp && is_file($pdf_file)) return $pdf_file;
       return false;
     }
     public function prices_as_order_line_item_meta($item, $cart_item_key, $values, $order) {
@@ -1347,7 +1373,7 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
       }
     }
     /**
-     * attach pdf invoices to woocommerce emails
+     * attach pdf invoices to woocommerce emails, the file is deleted once the mail is sent
      *
      * @method attach_pdf_to_wC_emails
      * @param array $attachments
@@ -1368,12 +1394,15 @@ include_once $this->plugin_dir . 'include/admin/class-snapshots.php';
         return $attachments;
       }
       $namedir = $this->print->get_pdf_temp_dir();
-      $namedir = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir);
+      $namedir = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir, $order->get_id());
       // an unreadable attachment makes wp_mail() fail and can break the whole order flow
       if (!is_readable("$namedir/$invcPDF")) {
         return $attachments;
       }
-      $attachments[] = "$namedir/$invcPDF";
+      $attachments = (array) $attachments;
+      $this->print->discard_later("$namedir/$invcPDF");
+      // the key is the name the customer sees, the file on disk has a random one
+      $attachments[$this->print->public_file_name($invcPDF)] = "$namedir/$invcPDF";
       return $attachments;
     }
     /**

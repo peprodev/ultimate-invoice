@@ -132,7 +132,10 @@ Report security bugs through the [Patchstack Vulnerability Disclosure Program](h
 
 ## Changelog
 
-Version 3 changes are listed in [readme.txt](readme.txt). Older versions:
+#### v3.2.56 | 2026-12-19 | 1405-09-28 (security release)
+- Security: the temporary PDF attached to order emails had a predictable name in a public uploads folder and was not deleted, so it could be downloaded by guessing its address on servers that ignore `.htaccess`, such as nginx. Temporary files now have a cryptographically random name and folder, and are deleted once the email is sent. Versions 3.2.55 and earlier are affected, please update.
+
+All version 3 changes are listed in [readme.txt](readme.txt). Older versions:
 
 #### v2.2.6 | 2026-03-08 | 1404-12-17 =
 - Security Issue Fixed: Randomized invoice archive filenames and removed files after download

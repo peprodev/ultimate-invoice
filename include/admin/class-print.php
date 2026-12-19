@@ -29,11 +29,20 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
     protected $_woosb_show_bundled_hierarchy;
     protected $_woosb_show_bundled_prefix;
     protected $_woosb_show_bundles_prefix;
+    /* temp files to delete when the request ends, path => true */
+    protected $discard = array();
     public function __construct() {
       global $PeproUltimateInvoice;
       $this->parent = $PeproUltimateInvoice;
       $this->fn = new PeproUltimateInvoice_Template;
       add_filter("puiw_template_part_markup", array($this, "ltr_markup"), 30, 2);
+
+      // temporary pdf files hold customer data: gone once the mail is out, and
+      // whatever a caller forgot is pruned by a scheduled event
+      add_action("wp_mail_succeeded", array($this, "discard_mailed_files"), 999);
+      add_action("puiw_prune_temp_files", array($this, "prune_temp_files_event"));
+      // the PRO add-on names a Telegram document after the file on disk
+      add_filter("puiwpro_telegram_filename", array($this, "public_file_name"), 5);
 
       add_filter("puiw_get_default_dynamic_params", array($this, "puiw_get_default_dynamic_params"), 10, 2);
       // add compatibility with WPC Product Bundles for WooCommerce By WPClever
@@ -1629,6 +1638,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $namedotext = "Invoice-$order_id_formatted.$datetime.pdf";
           $namedir    = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir, $order_id);
           $namedotext = apply_filters("puiw_get_default_mail_pdf_temp_name", $namedotext, $order_id);
+          $namedotext = $this->add_random_suffix($namedotext);
           wp_mkdir_p($namedir);
           $tmpname = "$namedir/$namedotext";
           $mpdf->Output($tmpname, "F");
@@ -2178,45 +2188,169 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
       error_log("pepro-ultimate-invoice ~> $message");
     }
     /**
-     * writable, self-cleaning directory for temporary pdf files
+     * 128 bits from the system's secure random source, as 32 hex characters
+     *
+     * @method random_token
+     * @return string
+     * @since 3.2.56
+     */
+    public function random_token() {
+      return bin2hex(random_bytes(16));
+    }
+    /**
+     * make a temp file name impossible to guess: "name.pdf" becomes "name-<token>.pdf"
+     *
+     * @method add_random_suffix
+     * @param string $file
+     * @return string
+     * @since 3.2.56
+     */
+    public function add_random_suffix($file) {
+      $ext  = pathinfo($file, PATHINFO_EXTENSION);
+      $name = "" === $ext ? $file : substr($file, 0, -1 - strlen($ext));
+      return $name . "-" . $this->random_token() . ("" === $ext ? "" : ".$ext");
+    }
+    /**
+     * the file name people get to see, without the folder and the random suffix
+     *
+     * @method public_file_name
+     * @param string $file
+     * @return string
+     * @since 3.2.56
+     */
+    public function public_file_name($file) {
+      return preg_replace('/-[0-9a-f]{32}(?=\.[a-z0-9]+$|$)/i', "", basename((string) $file));
+    }
+    /**
+     * private directory for temporary pdf files: a randomly named folder inside
+     * uploads/puiw-temp, because nginx and some apache setups ignore .htaccess
      *
      * @method get_pdf_temp_dir
      * @return string
-     * @version 1.0.0
+     * @version 1.1.0
      * @since 2.3.0
      * @license https://peprodev.com/license Pepro.dev License
      */
     public function get_pdf_temp_dir() {
-      $uploads = wp_upload_dir();
-      $dir     = trailingslashit($uploads["basedir"]) . "puiw-temp";
-      if (!file_exists($dir)) {
-        wp_mkdir_p($dir);
-        // generated invoices may contain customer data, keep them out of the web root listing
-        @file_put_contents("$dir/index.php", "<?php\n// Silence is golden.\n");
-        @file_put_contents("$dir/.htaccess", "deny from all");
+      $base = $this->get_pdf_temp_base();
+      // not a puiw_ option on purpose: those travel in backups and exports
+      $key = (string) get_option("pepro_ultimate_invoice_temp_key", "");
+      if (!preg_match('/^[0-9a-f]{32}$/', $key)) {
+        $key = $this->random_token();
+        update_option("pepro_ultimate_invoice_temp_key", $key, false);
       }
-      $this->prune_pdf_temp_dir($dir);
+      $dir = "$base/$key";
+      $this->guard_folder($base);
+      $this->guard_folder($dir);
+      $this->prune_pdf_temp_dir();
       return $dir;
     }
+    protected function get_pdf_temp_base() {
+      $uploads = wp_upload_dir();
+      return trailingslashit($uploads["basedir"]) . "puiw-temp";
+    }
     /**
-     * remove leftover temporary pdf files
+     * create a folder, keep it out of listings and, on apache, out of reach
+     *
+     * @method guard_folder
+     * @param string $dir
+     * @since 3.2.56
+     */
+    protected function guard_folder($dir) {
+      wp_mkdir_p($dir);
+      if (!file_exists("$dir/index.php")) {
+        @file_put_contents("$dir/index.php", "<?php\n// Silence is golden.\n");
+      }
+      // up to 3.2.55 this was the apache 2.2 rule alone, which 2.4 may not understand
+      $rules = "$dir/.htaccess";
+      if (!file_exists($rules) || "deny from all" === trim((string) @file_get_contents($rules))) {
+        @file_put_contents($rules, implode("\n", array(
+          "<IfModule mod_authz_core.c>",
+          "  Require all denied",
+          "</IfModule>",
+          "<IfModule !mod_authz_core.c>",
+          "  Deny from all",
+          "</IfModule>",
+          "",
+        )));
+      }
+    }
+    /**
+     * remove leftover temporary files, in the current folder and in older ones
      *
      * @method prune_pdf_temp_dir
-     * @param string $dir
      * @param int $max_age seconds
-     * @version 1.0.0
+     * @return int how many pdf and zip files are still there
+     * @version 1.1.0
      * @since 2.3.0
      * @license https://peprodev.com/license Pepro.dev License
      */
-    protected function prune_pdf_temp_dir($dir, $max_age = HOUR_IN_SECONDS) {
-      $files = glob(trailingslashit($dir) . "*.{pdf,zip,png,jpg,jpeg,gif,webp,avif}", GLOB_BRACE);
-      if (!$files) {
-        return;
+    public function prune_pdf_temp_dir($max_age = HOUR_IN_SECONDS) {
+      $base = $this->get_pdf_temp_base();
+      $left = 0;
+      $now  = time();
+      foreach (array_merge(array($base), (array) glob("$base/*", GLOB_ONLYDIR)) as $dir) {
+        if ($dir !== $base && !preg_match('/^[0-9a-f]{32}$/', basename($dir))) {
+          continue;
+        }
+        foreach ((array) glob("$dir/*") as $file) {
+          $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+          if (!in_array($ext, array("pdf", "zip", "png", "jpg", "jpeg", "gif", "webp", "avif"), true) || !is_file($file)) {
+            continue;
+          }
+          $document = "pdf" === $ext || "zip" === $ext;
+          // files of 3.2.55 and older sit in the base folder under a guessable name
+          $legacy = $document && $dir === $base && $this->public_file_name($file) === basename($file);
+          if ($legacy || ($now - (int) @filemtime($file)) > $max_age) {
+            @unlink($file);
+          }
+          elseif ($document) {
+            $left++;
+          }
+        }
       }
-      $now = time();
-      foreach ($files as $file) {
-        if (($now - (int) @filemtime($file)) > $max_age) {
-          @unlink($file);
+      // the folder may not be used again for days, so leftovers get a visit of their own
+      if ($left && !wp_next_scheduled("puiw_prune_temp_files")) {
+        wp_schedule_single_event($now + HOUR_IN_SECONDS + MINUTE_IN_SECONDS, "puiw_prune_temp_files");
+      }
+      return $left;
+    }
+    public function prune_temp_files_event() {
+      $this->prune_pdf_temp_dir();
+    }
+    /**
+     * delete a temp file when the request ends, also when it dies half way or the
+     * visitor closes the connection
+     *
+     * @method discard_later
+     * @param string $path
+     * @since 3.2.56
+     */
+    public function discard_later($path) {
+      if (empty($this->discard)) {
+        register_shutdown_function(array($this, "discard_temp_files"));
+      }
+      $this->discard[$path] = true;
+    }
+    public function discard_temp_files() {
+      foreach (array_keys($this->discard) as $path) {
+        is_file($path) and @unlink($path);
+      }
+      $this->discard = array();
+    }
+    /**
+     * the mail is out, its invoice is not needed any more. A long running process
+     * (cron, wp-cli) would otherwise hold on to the files until its end
+     *
+     * @method discard_mailed_files
+     * @param array $mail_data
+     * @since 3.2.56
+     */
+    public function discard_mailed_files($mail_data) {
+      $attachments = is_array($mail_data) && !empty($mail_data["attachments"]) ? (array) $mail_data["attachments"] : array();
+      foreach ($attachments as $path) {
+        if (is_string($path) && isset($this->discard[$path])) {
+          is_file($path) and @unlink($path);
         }
       }
     }
@@ -2366,11 +2500,11 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
       $name = "PackingSlip-$order_id_formatted-$datetime";
       $name = apply_filters("puiw_get_export_pdf_name", $name, $order_id_formatted, $order_id, $datenow);
       if ("S" == $MODE) {
-        $rand       = md5(time());
         $namedir    = $this->get_pdf_temp_dir();
         $namedotext = "PackingSlip-$order_id_formatted.$datetime.pdf";
-        $namedir    = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir);
-        $namedotext = apply_filters("puiw_get_default_mail_pdf_temp_name", $namedotext);
+        $namedir    = apply_filters("puiw_get_default_mail_pdf_temp_path", $namedir, $order_id);
+        $namedotext = apply_filters("puiw_get_default_mail_pdf_temp_name", $namedotext, $order_id);
+        $namedotext = $this->add_random_suffix($namedotext);
         wp_mkdir_p($namedir);
         $tmpname = "$namedir/$namedotext";
         $er      = $mpdf->Output($tmpname, "F");

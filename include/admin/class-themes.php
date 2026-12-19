@@ -315,7 +315,7 @@ if (!class_exists("PeproUltimateInvoice_Themes")) {
         return new \WP_Error("puiw_theme_zip", __("PHP is built without the zip extension on this server.", "pepro-ultimate-invoice"));
       }
       $slug = basename($dir);
-      $name = $slug . "-" . gmdate("Ymd-His") . ".zip";
+      $name = $slug . "-" . gmdate("Ymd-His") . "-" . bin2hex(random_bytes(16)) . ".zip";
       $path = trailingslashit(self::root()) . $name;
       $zip  = new \ZipArchive();
       if (true !== $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE)) {
@@ -387,6 +387,8 @@ if (!class_exists("PeproUltimateInvoice_Themes")) {
       // the upload lands under a php temp name, so the slug comes from what the
       // browser sent, then from the template header, and only then from a random one
       $slug = sanitize_title(pathinfo((string) $original_name, PATHINFO_FILENAME));
+      // an export carries a random suffix in its file name, the template does not need it
+      $slug = preg_replace('/-[0-9a-f]{32}$/', "", $slug);
       if ("" === $slug) {
         $stream = $zip->getStream("default.cfg");
         if (!$stream) {
