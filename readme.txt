@@ -4,8 +4,8 @@ Donate link: https://peprodev.com/donate
 Tags: woocommerce invoice, pdf invoice, persian, WooCommerce
 Requires at least: 5.0
 Tested up to: 7.1
-Version: 3.2.56
-Stable tag: 3.2.56
+Version: 3.2.57
+Stable tag: 3.2.57
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.2
@@ -159,6 +159,9 @@ Report security bugs through the [Patchstack Vulnerability Disclosure Program](h
 
 == Upgrade Notice ==
 
+= 3.2.57 =
+Security update for PDF invoices. Please update right away.
+
 = 3.2.56 =
 Security release: the PDF attached to order emails could be downloaded by guessing its address on servers that ignore .htaccess, such as nginx. Affects 3.2.55 and earlier. Please update right away.
 
@@ -177,6 +180,9 @@ Service terms: https://peprodev.com/terms  Privacy: https://peprodev.com/privacy
 == Changelog ==
 
 The source and all releases are on [GitHub](https://github.com/peprodev/ultimate-invoice).
+
+= v3.2.57 | 2026-12-23 | 1405-10-02 =
+- Security: improved how text from orders is prepared before it is placed in PDF invoices, and hardened the bundled PDF library. Thanks to Garamant for reporting it responsibly through Patchstack. Updating is strongly recommended
 
 = v3.2.56 | 2026-12-19 | 1405-09-28 =
 - Security: fixed a sensitive data exposure through the temporary PDF attached to order emails (reported through Patchstack). The file had a predictable name in a public uploads folder and stayed there after the email was sent, so on servers that ignore .htaccess, such as nginx, it could be downloaded without logging in

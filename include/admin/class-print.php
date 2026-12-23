@@ -687,6 +687,20 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
       // pcre gave up on the markup: the escaped form is right in an attribute and in text
       return null === $html ? str_replace($token, esc_attr(wp_strip_all_tags($value, true)), $markup) : $html;
     }
+    /**
+     * markup handed to mPDF never carries the byte sequence mPDF reserves for its own
+     * inline objects, in any spelling it would decode back to those bytes
+     *
+     * @method pdf_safe
+     * @param  string $html
+     * @return string
+     * @since  3.2.57
+     */
+    public static function pdf_safe($html) {
+      $html  = (string) $html;
+      $clean = preg_replace('/\xBB\xA4\xAC|\x{00BB}\x{00A4}\x{00AC}|(?:&(?:raquo|#0*187|#x0*bb);)(?:&(?:curren|#0*164|#x0*a4);)(?:&(?:not|#0*172|#x0*ac);)/iu', "", $html);
+      return null === $clean ? str_replace("\xBB\xA4\xAC", "", $html) : $clean;
+    }
     /* page numbers are drawn by mPDF itself, so they have to be told which digits to use */
     protected function page_number_style() {
       $styles = array("farsi" => "persian", "arabic" => "arabic-indic");
@@ -1586,8 +1600,8 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
             // the last item rows, so the bottom margin grows to fit it
             $mpdf->setAutoTopMargin    = "stretch";
             $mpdf->setAutoBottomMargin = "stretch";
-            $mpdf->SetHTMLHeader($html_header);
-            $mpdf->SetHTMLFooter($html_footer . $footerhtml);
+            $mpdf->SetHTMLHeader(self::pdf_safe($html_header));
+            $mpdf->SetHTMLFooter(self::pdf_safe($html_footer . $footerhtml));
           }
           $mpdf->WriteHTML($stylesheet, \Mpdf\HTMLParserMode::HEADER_CSS);
 
@@ -1610,7 +1624,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
               "",
               $html_invoice
             );
-            $mpdf->WriteHTML(null === $measure_html ? $html_invoice : $measure_html, \Mpdf\HTMLParserMode::HTML_BODY);
+            $mpdf->WriteHTML(self::pdf_safe(null === $measure_html ? $html_invoice : $measure_html), \Mpdf\HTMLParserMode::HTML_BODY);
             // read the cursor before the reset: afterwards it is back at the top of a
             // page that no longer exists, which is why every roll came out 4mm tall
             $measured = (float) $mpdf->y + (max(1, (int) $mpdf->page) - 1) * 2970;
@@ -1620,10 +1634,10 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
             $tall = max($measured + (float) $template_pdf_setting["pdf_margin_bottom"] + 6, 40);
             $mpdf->_setPageSize(array($roll, $tall), $p);
             $mpdf->addPage();
-            $mpdf->WriteHTML($html_invoice, \Mpdf\HTMLParserMode::HTML_BODY);
+            $mpdf->WriteHTML(self::pdf_safe($html_invoice), \Mpdf\HTMLParserMode::HTML_BODY);
           }
           else{
-            $mpdf->WriteHTML($html_invoice, \Mpdf\HTMLParserMode::HTML_BODY);
+            $mpdf->WriteHTML(self::pdf_safe($html_invoice), \Mpdf\HTMLParserMode::HTML_BODY);
           }
         }
 
@@ -2491,7 +2505,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
         $PDF_EXTRA_STYLE = $this->create_slips($order_id, "CSS");
         $html_invoice    = $this->prepare_images_for_pdf($this->create_slips($order_id, "PDF"));
         $mpdf->WriteHTML($stylesheet . $PDF_EXTRA_STYLE . $this->forced_direction_css(), \Mpdf\HTMLParserMode::HEADER_CSS);
-        $mpdf->WriteHTML($html_invoice, \Mpdf\HTMLParserMode::HTML_BODY);
+        $mpdf->WriteHTML(self::pdf_safe($html_invoice), \Mpdf\HTMLParserMode::HTML_BODY);
       }
       $datetime = date_i18n("Y_m_d_H_i", $datenow);
       if ($this->fn->get_date_shamsi() == "yes") {
@@ -3309,7 +3323,7 @@ if (!class_exists("PeproUltimateInvoice_Print")) {
           $found_any = true;
           $echo .= "<div style='background: unset;' class='" . sanitize_title("$meta->key", "") . "'>
                       <span class='itemmeta_label' style='font-weight: bold'>" . wp_kses_post($meta->display_key) . ":</span>
-                      <span class='itemmeta_value'> " . strip_tags(force_balance_tags($meta->display_value)) . "</span>
+                      <span class='itemmeta_value'> " . esc_html(wp_strip_all_tags($meta->display_value)) . "</span>
               </div>";
         }
         if ($found_any) {

@@ -9110,7 +9110,19 @@ class Mpdf implements \Psr\Log\LoggerAwareInterface
 			$sp[$v[0]] = trim($v[1], Mpdf::OBJECT_IDENTIFIER);
 		}
 
-		return (unserialize($sp['objattr']));
+		$objattr = isset($sp['objattr']) ? @unserialize($sp['objattr'], ['allowed_classes' => false]) : [];
+		return is_array($objattr) && !$this->objattrHasObject($objattr) ? $objattr : [];
+	}
+
+	/* object attributes are plain data written by mPDF itself, never objects */
+	private function objattrHasObject($value)
+	{
+		foreach ((array) $value as $item) {
+			if (is_object($item) || (is_array($item) && $this->objattrHasObject($item))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	function inlineObject($type, $x, $y, $objattr, $Lmargin, $widthUsed, $maxWidth, $lineHeight, $paint = false, $is_table = false)
@@ -13571,7 +13583,8 @@ class Mpdf implements \Psr\Log\LoggerAwareInterface
 						$this->OTLdata = [];
 					} // TEXTAREA
 					else {
-						$objattr = unserialize($this->specialcontent);
+						$objattr = @unserialize($this->specialcontent, ['allowed_classes' => false]);
+						$objattr = is_array($objattr) && !$this->objattrHasObject($objattr) ? $objattr : [];
 						$objattr['text'] = $e;
 						$objattr['OTLdata'] = $this->OTLdata;
 						$this->OTLdata = [];
